@@ -1,5 +1,7 @@
 defmodule Arclock.Buzzer do
 
+  use GenServer
+
   alias Circuits.GPIO
   require Logger
 
@@ -8,43 +10,67 @@ defmodule Arclock.Buzzer do
   @loud_time 1000
   @quiet_time 1000
 
-  def init do
+  @one_beep 1
+  @two_beeps 2
+  @three_beeps 3
+
+  #================================
+  # API
+
+  def start_link do
+    GenServer.start_link(__MODULE__, nil, name: :buzzer)
+  end
+
+  def start_preparation do
+    GenServer.cast(:buzzer, {:beep, @two_beeps})
+  end
+
+  def start_end do
+    GenServer.cast(:buzzer, {:beep, @one_beep})
+  end
+
+  def stop_end do
+    GenServer.cast(:buzzer, {:beep, @three_beeps})
+  end
+
+  #================================
+  # Callbacks
+
+  @impl true
+  def init(_) do
     buzzer_pin = Application.get_env(:arclock, :buzzer_pin)
     case GPIO.open(buzzer_pin, :output, initial_value: @buzzer_off) do
       {:ok, pin} -> 
-        pin
+        Logger.info("buzzer initialized")
+        {:ok, pin}
       {:error, reason} ->
         Logger.error("buzzer pin was not initialized due to #{inspect(reason)}")
-        nil
+        {:ok, nil}
     end
   end
 
-  def prepare_shooting(pin) when not is_nil(pin) do
-    beep(pin)
-    quiet()
-    beep(pin)
+  @impl true
+  def handle_cast({:beep, _}, nil) do
+    {:noreply, nil}
   end
 
-  def start_shooting(pin) when not is_nil(pin) do
-    beep(pin)
+  def handle_cast({:beep, count}, pin) do
+    beep(count, pin)
+    {:noreply, pin}
+  end 
+
+  defp beep(0, _) do
+    :ok
   end
 
-  def stop_shooting(pin) when not is_nil(pin) do
-    beep(pin)
-    quiet()
-    beep(pin)
-    quiet()
-    beep(pin)
-  end
+  defp beep(count, pin) do
+    Logger.info("beep")
 
-  defp beep(pin) do
     GPIO.write(pin, @buzzer_on)
     Process.sleep(@loud_time)
     GPIO.write(pin, @buzzer_off)
-  end
-
-  defp quiet() do
     Process.sleep(@quiet_time)
-  end
 
+    beep(count - 1, pin)
+  end
 end
