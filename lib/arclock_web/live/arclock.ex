@@ -100,6 +100,11 @@ defmodule ArclockWeb.Arclock do
         <button phx-click="set_timer_mix_team_shootoff">Rozstřel 2 šípy</button>
       </div>
 
+      <div>
+        <h3>Čas na šíp v kvalifikaci</h3>
+        <button phx-click="set_timer_mix_team">World Archery (30 sekund)</button>
+        <button phx-click="set_timer_mix_team_shootoff">ČLS (40 sekund)</button>
+      </div>
     </div>
     """
   end
