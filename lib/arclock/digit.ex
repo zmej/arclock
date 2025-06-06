@@ -4,7 +4,8 @@ defmodule Arclock.Digit do
   """    
 
   use GenServer
-  alias Circuits.GPIO
+  # alias Circuits.GPIO
+  alias Arclock.DummyGPIO, as: GPIO
 
   require Logger
 

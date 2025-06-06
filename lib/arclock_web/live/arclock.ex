@@ -6,6 +6,9 @@ defmodule ArclockWeb.Arclock do
 
   alias Arclock.Display
 
+  @seconds_individual 40
+  @seconds_team 20
+
   def mount(_params, _session, socket) do
     {:ok, assign(socket, %{shift: "--", timer: "---"})}
   end
@@ -30,32 +33,32 @@ defmodule ArclockWeb.Arclock do
     {:noreply, stop(socket)}
   end
 
-  def handle_event("set_timer_30", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> 30 end)}
+  def handle_event("set_timer_individual_shootoff", _, socket) do
+    {:noreply, update(socket, :timer, fn _ -> @seconds_individual end)}
   end
 
-  def handle_event("set_timer_40", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> 40 end)}
+  def handle_event("set_timer_mix_team_shootoff", _, socket) do
+    {:noreply, update(socket, :timer, fn _ -> @seconds_team * 2 end)}
   end
 
-  def handle_event("set_timer_60", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> 60 end)}
+  def handle_event("set_timer_team_shootoff", _, socket) do
+    {:noreply, update(socket, :timer, fn _ -> @seconds_team * 3 end)}
   end
 
-  def handle_event("set_timer_80", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> 80 end)}
+  def handle_event("set_timer_mix_team", _, socket) do
+    {:noreply, update(socket, :timer, fn _ -> @seconds_team * 4 end)}
   end
 
-  def handle_event("set_timer_90", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> 90 end)}
+  def handle_event("set_timer_individual_3_arrows", _, socket) do
+    {:noreply, update(socket, :timer, fn _ -> @seconds_individual * 3 end)}
   end
 
-  def handle_event("set_timer_120", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> 120 end)}
+  def handle_event("set_timer_individual_6_arrows", _, socket) do
+    {:noreply, update(socket, :timer, fn _ -> @seconds_individual * 6 end)}
   end
 
-  def handle_event("set_timer_180", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> 180 end)}
+  def handle_event("set_timer_team", _, socket) do
+    {:noreply, update(socket, :timer, fn _ -> @seconds_team * 6 end)}
   end
 
   def render(assigns) do
@@ -65,36 +68,36 @@ defmodule ArclockWeb.Arclock do
       <div><h1>DÉLKA SADY: <%= @timer %> sekund</h1></div>
 
       <div>
-         <h2>Řízení řad</h2>
-         <button phx-click="set_ab_shift">Řada AB</button>
-         <button phx-click="set_cd_shift">Řada CD</button>
-         <button phx-click="set_no_shift">Žádná řada</button>
+         <h2>Nastavení řady</h2>
+         <button phx-click="set_ab_shift">Ab</button>
+         <button phx-click="set_cd_shift">Cd</button>
+         <button phx-click="set_no_shift">--</button>
       </div>
 
       <div>
-        <h2>Řízení časovače</h2>
+        <h2>Ovládání časomíry</h2>
         <button phx-click="start">Start</button>
         <button phx-click="stop">Stop</button>
       </div>
 
       <div>
-        <h2>Nastavení délky sady</h2>
+        <h2>Délka sady</h2>
         <h3>Jednotlivci</h3>
-        <button phx-click="set_timer_90">Sada 3 šípy (90)</button>
-        <button phx-click="set_timer_180">Sada 6 šípů (180)</button>
-        <button phx-click="set_timer_30">Rozstřel 1 šíp (30)</button>
+        <button phx-click="set_timer_individual_3_arrows">Sada 3 šípy</button>
+        <button phx-click="set_timer_individual_6_arrows">Sada 6 šípů</button>
+        <button phx-click="set_timer_individual_shootoff">Rozstřel 1 šíp</button>
       </div>
 
       <div>
-        <h3>Družstva</h3>
-        <button phx-click="set_timer_120">Sada 6 šípů (120)</button>
-        <button phx-click="set_timer_60">Rozstřel 3 šípy (60)</button>
+        <h3>Týmy</h3>
+        <button phx-click="set_timer_team">Sada 6 šípů</button>
+        <button phx-click="set_timer_team_shootoff">Rozstřel 3 šípy</button>
       </div>
 
       <div>
-        <h3>Smíšená družstva</h3>
-        <button phx-click="set_timer_80">Sada 4 šípy (80)</button>
-        <button phx-click="set_timer_40">Rozstřel 2 šípy (40)</button>
+        <h3>Mix týmy</h3>
+        <button phx-click="set_timer_mix_team">Sada 4 šípy</button>
+        <button phx-click="set_timer_mix_team_shootoff">Rozstřel 2 šípy</button>
       </div>
 
     </div>
@@ -122,7 +125,7 @@ defmodule ArclockWeb.Arclock do
     if is_integer(time) do
       Display.start_countdown(time)
     else
-      Logger.warn("Timer value #{time} is not an integer")
+      Logger.warning("Timer value #{time} is not an integer")
     end
  
     socket

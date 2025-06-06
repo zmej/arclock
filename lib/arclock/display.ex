@@ -59,7 +59,6 @@ defmodule Arclock.Display do
   #   :preparation - After judge starts countdown shooters have 10 seconds to enter the shooting line
   #   :shooting - Time for shooting arrows.
   #   :idle - Time between sets.
-  # buzzer: Output pin to control buzzer. 
 
   #====================================
   # Callbacks
@@ -69,14 +68,13 @@ defmodule Arclock.Display do
     Digit.start_link(:ones, :blank)
     Digit.start_link(:tens, :blank)
     Digit.start_link(:hundreds, :blank)
-    buzzer = Buzzer.init()    
+    Buzzer.start_link()
 
     state = %{
       set_length: 0,
       counter: 0,
       shift: @default_shift,
-      countdown_state: :idle,
-      buzzer: buzzer
+      countdown_state: :idle
     }
 
     display_shift(@default_shift)
@@ -98,12 +96,12 @@ defmodule Arclock.Display do
   end
 
   def handle_cast({:start_countdown, _value}, %{countdown_state: countdown_state} = state) when countdown_state != :idle do
-    Logger.warn("Display: cannot start new countdown while previous one is still running")
+    Logger.warning("Display: cannot start new countdown while previous one is still running")
     {:noreply, state}    
   end
 
   def handle_cast({:start_countdown, value}, state) do
-    Buzzer.prepare_shooting(state.buzzer)
+    Buzzer.start_preparation()
     display_counter(@shooting_preparation_time)
     Logger.info("Display: started countdown from #{value}")
     tick()
@@ -119,7 +117,7 @@ defmodule Arclock.Display do
   end
 
   def handle_cast(:stop_countdown, state) do
-    Buzzer.stop_shooting(state.buzzer)
+    Buzzer.stop_end()
     display_shift(state.shift)
     Logger.info("Display: countdown stopped, current counter value is #{state.counter}")
     {:noreply, %{state | counter: 0, countdown_state: :idle}}
@@ -132,14 +130,14 @@ defmodule Arclock.Display do
   end
 
   def handle_info(:tick, %{counter: 0, countdown_state: :shooting} = state) do
-    Buzzer.stop_shooting(state.buzzer)
+    Buzzer.stop_end()
     display_shift(state.shift)
     Logger.info("Display: counter elapsed")
     {:noreply, %{state | countdown_state: :idle}}
   end
 
   def handle_info(:tick, %{counter: 0, countdown_state: :preparation} = state) do
-    Buzzer.start_shooting(state.buzzer)
+    Buzzer.start_end()
     display_counter(state.set_length)
     tick()
     {:noreply, %{state | countdown_state: :shooting, counter: state.set_length}}
