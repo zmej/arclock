@@ -9,6 +9,7 @@
 | `docs/navrh_UI.md` | návrh uživatelského rozhraní |
 | `docs/wireframes.html` | spustitelný prototyp – **referenční chování** |
 | `docs/technicky_navrh.md` | technický návrh (proč Nerves, architektura, časování, síť, PIN, testy a invarianty) |
+| `docs/navrh_a_implementace.md` | **příručka programátora**: architektura, algoritmy, komunikace modulů, úryvky a odkazy do kódu |
 | `docs/firmware.md` | sestavení firmwaru, instalace, aktualizace, záloha, SSH konzole |
 | `docs/manual/Archery_Clock_gen3_manual.pdf` | uživatelský manuál |
 
