@@ -97,21 +97,64 @@ Volitelné proměnné prostředí při sestavení:
 * Soubor `.fw` uložte mimo git, např. do `~/archery/archery_clock/firmware/arclock-0.2.0.fw`.
   Z archivu lze kdykoli zapsat kteroukoli starší verzi.
 
-## 4. První instalace (nová nebo náhradní SD karta)
+## 4. První instalace a oživení
 
-SD kartu vložte do čtečky v notebooku:
+### 4.1 SD karta – výběr a nákup
 
-```sh
-cd arclock_firmware
-MIX_TARGET=rpi3 MIX_ENV=prod mix burn
-```
+Raspberry Pi 3 používá kartu **microSD**. Firmware zabere necelých **900 MB**:
 
-`mix burn` kartu najde sám (při více kartách se zeptá, případně `mix burn -d /dev/sdX`),
-požádá o heslo pro `sudo` a zapíše celý obsah.
+| Oddíl | Velikost |
+|---|---|
+| zaváděcí oddíly a systém, dvakrát (A/B pro bezpečné aktualizace, kap. 1) | ~350 MB |
+| data časomíry `/data` (předvolby, nastavení, pozice) | 512 MB |
+| **celkem** | **~870 MB** |
+
+Velikost oddílu `/data` je pevná, zbytek karty zůstane nevyužitý. Stačí tedy
+jakákoli karta **od 1 GB**; větší nic nepřinese.
+
+Doporučení pro nákup:
+
+* **8–32 GB** – kvůli ceně a dostupnosti (menší se skoro neprodávají).
+  I karty 64 GB a větší fungují: `mix burn` přepíše celou kartu včetně
+  formátování z výroby.
+* **Odolnější typ** – „High Endurance“ nebo průmyslová (např. SanDisk High
+  Endurance, Samsung PRO Endurance). Kvalitnější řadič lépe snáší náhlé odpojení
+  napájení, které se na střelnici stává.
+* **Značková karta od důvěryhodného prodejce** – padělky s falešnou kapacitou jsou
+  u microSD běžné.
+* **Rychlost nehraje roli** – časomíra zapisuje jen malé soubory.
+* **Kupte dvě**: jednu do časomíry, druhou se stejným firmwarem jako zálohu
+  (výměna trvá minutu). Kartu s v2 si nechte navíc a označte ji.
+* Notebook potřebuje čtečku microSD (nebo adaptér microSD → SD / USB).
+
+### 4.2 Výroba SD karty
+
+1. **Sestavte firmware** podle kap. 3 (testy, `mix assets.deploy`, `mix firmware`).
+   Pokud se od posledního sestavení nic nezměnilo, stačí existující soubor
+   `arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
+2. **Vložte kartu do čtečky** v notebooku. Fedora ji může sama připojit; nevadí,
+   `fwup` ji před zápisem odpojí.
+3. **Zapište firmware:**
+
+   ```sh
+   cd ~/archery/archery_clock/gen3/arclock_firmware
+   MIX_TARGET=rpi3 MIX_ENV=prod mix burn
+   ```
+
+4. `mix burn` najde kartu a zeptá se:
+   `Use 29.72 GiB memory card found at /dev/sdb? [Yn]`.
+   **Zkontrolujte, že velikost odpovídá vložené kartě** (u karty 32 GB ukáže asi
+   29–30 GiB), a potvrďte `Y`. Při více kartách nabídne seznam; zařízení lze zadat
+   i přímo: `mix burn -d /dev/sdb`. Velikost karet vypíše `fwup -D`.
+5. Zadejte heslo pro `sudo`. Zápis trvá asi minutu a skončí výpisem `Success!`.
+6. Kartu vytáhněte až po skončení příkazu (data jsou zapsaná). Volitelná kontrola
+   před vytažením: `lsblk` ukáže na kartě několik oddílů.
+7. **Záložní karta:** stejný postup s druhou kartou. Kartu popište verzí firmwaru
+   (např. „časomíra 0.1.0“).
 
 **Pozor: `mix burn` (úloha `complete`) smaže i oddíl `/data`**, tedy vlastní předvolby
 a nastavení. U karty, která už v časomíře byla a data chcete zachovat, použijte
-`mix burn --task upgrade` (kap. 5.3).
+`mix burn --task upgrade` (kap. 5.3), nebo data předem zálohujte (kap. 8).
 
 Na jiném počítači bez vývojového prostředí stačí `fwup` a soubor firmwaru:
 
@@ -119,14 +162,72 @@ Na jiném počítači bez vývojového prostředí stačí `fwup` a soubor firmw
 fwup arclock-0.2.0.fw          # najde SD kartu a zapíše (úloha complete)
 ```
 
-Náhradní karta: libovolná karta od 1 GB + `mix burn`. Na velikosti karty nezáleží
-(v2 měla problém s kartami různých velikostí).
+### 4.3 Oživení časomíry s novou kartou
 
-Po vložení karty a zapnutí:
+Postup pro první zapnutí nové karty i po výměně karty. Zapisujte si, co
+funguje a co ne; při problému pošlete výsledek i výpis logu (bod 7).
 
-1. Za 10–15 s se na displeji objeví `888` (inicializace řadičů, 2 s) a pak pozice (`A 1`).
-2. Telefon připojte k Wi-Fi **ArcheryClock** (heslo viz kap. 3).
-3. Otevřete **http://casomira** nebo **http://192.168.4.1**.
+Potřebujete: časomíru, kartu s firmwarem, telefon, notebook se SSH klíčem, ze
+kterého byl firmware sestaven, stopky (telefon) a USB flash disk FAT32
+s prázdným souborem `arclock-reset-pin` (pro bod 10).
+
+1. **Vložení karty.** Časomíra vypnutá, kartu v2 vyndejte a odložte, vložte novou
+   kartu.
+2. **Zapnutí.** Během prvních 10–15 s může displej ukazovat cokoli nebo nic
+   (piny ještě neřídí časomíra). Potom ukáže `888` (inicializace řadičů, 2 s)
+   a pak pozici závodu (`A 1`).
+   *Když `888` nepřijde do minuty:* Pi nenaběhlo – zkontrolovat napájení
+   a kartu, případně ji zapsat znovu.
+3. **Wi-Fi.** Asi 20 s po zapnutí se v telefonu objeví síť **ArcheryClock**
+   (heslo `whiteblinkingdot`, nebo jiné zadané při sestavení – kap. 3). Telefon
+   může hlásit „bez internetu“ – zůstaňte připojeni. Otevřete
+   **http://192.168.4.1** (nebo http://casomira). Nahoře musí být zelené
+   **● spojeno** a štítek **🔒 Sledování**; zrcadlo displeje ukazuje totéž co
+   časomíra.
+4. **PIN.** Klepněte na **Ovládat – zadat PIN**, zadejte **5678**. Štítek se změní
+   na **🔓 Ovládání**. V Nastavení → Přístup – PIN hned nastavte vlastní PIN.
+5. **Displej.** Nastavení → Test displeje → **Projít všechny znaky**. Na všech
+   třech číslicích musí postupně svítit `8`, `0`–`9`, `A`–`D`, `-` a prázdno,
+   stejně jako na zrcadle v prohlížeči.
+   *Některá číslice nereaguje nebo ukazuje nesmysly:* zapojení vodičů (piny
+   v `technicky_navrh.md`, kap. 2.1), nebo zapnuté SPI (kap. 9 – číslice
+   uprostřed používá GPIO 9/10/11).
+6. **Bzučák.** Nastavení → Bzučák → tlačítka **1× 2× 3×**. Případně upravte délku
+   tónu a mezery. Vyzkoušejte přepínač **🔇 Vypnutý** (červená lišta nahoře)
+   a zase ho zapněte.
+7. **SSH konzole.** Notebook připojte k Wi-Fi ArcheryClock a spusťte
+   `ssh 192.168.4.1`. V konzoli:
+
+   | Příkaz | Očekávaný výsledek |
+   |---|---|
+   | `Nerves.Runtime.firmware_valid?()` | `true` – firmware je potvrzený, půjdou aktualizace po Wi-Fi |
+   | `Path.wildcard("/dev/spidev*")` | `[]` – SPI je vypnuté |
+   | `Arclock.Net.Wifi.status()` | `active: "wlan0"`, `active_usb: false` – vysílá vestavěná Wi-Fi |
+   | `RingLogger.next` | výpis logu; hledejte `[error]` |
+
+   Konzoli opustíte příkazem `exit`.
+8. **Časování.** Na Závodu stiskněte **START** a zároveň spusťte stopky. Nástup
+   (10 s) a sada (180 s) musí skončit 3 pípnutími po **190 s**; odchylka víc
+   než půl sekundy je chyba. Během sady vyzkoušejte **Pauza / Pokračovat**.
+9. **Výpadek napájení.** V Předvolbách duplikujte vestavěnou předvolbu
+   a uložte ji pod novým názvem. Spusťte sadu a uprostřed ní **vytáhněte
+   napájení**. Po zapnutí musí displej ukazovat `---` a prohlížeč dialog
+   **Závod byl přerušen** se správnou pozicí; **Pokračovat** vrátí pozici na
+   displej. Nová předvolba i vlastní PIN musí zůstat.
+10. **Obnovení PINu z USB disku.** Časomíru vypněte, zasuňte flash disk se
+    souborem `arclock-reset-pin`, zapněte. Do 20 s po startu časomíry zazní
+    **5 pípnutí** a platí PIN 5678. Disk vytáhněte a nastavte zase vlastní PIN.
+11. **Aktualizace po Wi-Fi.** Na notebooku znovu sestavte firmware a nahrajte ho
+    podle kap. 5.1 (`mix upload 192.168.4.1`). Časomíra se restartuje a předvolby
+    i nastavení musí zůstat. Ověří se tím postup, kterým se časomíra bude dál
+    aktualizovat bez vyndávání karty.
+12. **Dosah Wi-Fi na střelnici.** S telefonem obejděte časomíru – před displejem,
+    po stranách, **za displejem** – a ve vzdálenostech, kde stojí stolek
+    rozhodčího. Zapište, kde se objeví **● spojení přerušeno**. Výsledek rozhodne,
+    jak naléhavý je USB adaptér s anténou (`technicky_navrh.md`, kap. 8.2).
+
+Když vše projde, je časomíra připravená ke zkušebnímu provozu na tréninku
+(`technicky_navrh.md`, kap. 12, krok 7). Kartu v2 si nechte jako zálohu.
 
 ## 5. Aktualizace
 

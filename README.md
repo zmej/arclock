@@ -73,4 +73,5 @@ Hotovo (kroky 1, 2 a 4 postupu v `docs/technicky_navrh.md`, kap. 12, a podstatn�
 
 Krok 5: vlastní `config.txt` (vypnuté SPI) a obnovení PINu z USB disku jsou hotové.
 Zbývá vlastní systém Nerves s ovladačem USB Wi-Fi adaptéru (kap. 8.2), až bude
-adaptér koupený, a oživení na Pi (krok 6).
+adaptér koupený, a oživení na Pi (krok 6) – výběr a výroba SD karty a postup
+oživení jsou v `docs/firmware.md`, kap. 4.

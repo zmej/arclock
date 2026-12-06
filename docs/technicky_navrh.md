@@ -483,7 +483,7 @@ test chybu našel a vypsal nejkratší posloupnost, která ji způsobí.
 3. **`Race.Server`** s časováním (kap. 5) a simulovaným HW; ukládání (kap. 7).
 4. **`arclock_ui`**: převod HTML/CSS prototypu do HEEx komponent, napojení na PubSub; testy LiveView.
 5. **`arclock_firmware`**: Nerves rpi3, GPIO ovladače, `config.txt` (SPI vypnuté), VintageNet AP + DNS, port 80, výběr Wi-Fi rozhraní s náhradou (kap. 8.3), obnovení PINu z USB flash disku – hotovo. Zbývá ovladač USB Wi-Fi adaptéru ve vlastním systému Nerves (kap. 8.2), až bude adaptér koupený.
-6. **Oživení na Pi**: test displeje a bzučáku, měření časování, test výpadku napájení, dosah Wi-Fi v terénu.
+6. **Oživení na Pi**: test displeje a bzučáku, měření časování, test výpadku napájení, dosah Wi-Fi v terénu – postup krok za krokem je v `firmware.md`, kap. 4.3 (výběr a výroba SD karty v kap. 4.1–4.2).
 7. **Zkušební provoz** na tréninku, pak závod. SD karta s v2 zůstává jako záloha.
 
 ## 13. Rozhodnuto (6. 12. 2026)
