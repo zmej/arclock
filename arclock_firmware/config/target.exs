@@ -77,11 +77,9 @@ config :arclock_ui, ArclockWeb.Endpoint,
   secret_key_base:
     System.get_env("SECRET_KEY_BASE") || Base.encode64(:crypto.strong_rand_bytes(48))
 
-# TODO (krok 5): vlastní config.txt pro nerves_system_rpi3 – systém má
-# `dtparam=spi=on`, potřebujeme `dtparam=spi=off` (GPIO 9/10/11). Vestavěná
-# Wi-Fi zůstává zapnutá jako náhrada za USB adaptér (kap. 8.3). Řeší se kopií
-# fwup.conf ze systému a
-#   config :nerves, :firmware, fwup_conf: "config/rpi3/fwup.conf"
+# Vlastní config.txt (dtparam=spi=off: GPIO 9/10/11 jsou piny SPI0, displej je
+# používá jako výstupy). Zavádí ho kopie fwup.conf systému – viz komentář v ní.
+config :nerves, :firmware, fwup_conf: "config/rpi3/fwup.conf"
 
 # Síť: Wi-Fi přístupový bod ArcheryClock, 192.168.4.1/24, DHCP a DNS
 # (všechna jména → 192.168.4.1, takže funguje http://casomira).

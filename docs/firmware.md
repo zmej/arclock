@@ -5,9 +5,8 @@ Verze 0.1 · 6. 12. 2026 · navazuje na `technicky_navrh.md` (kap. 1.1 Proč Ner
 Tento dokument popisuje, jak se z projektu vyrobí firmware pro Raspberry Pi, jak se
 zapíše na SD kartu, jak se časomíra aktualizuje, zálohuje a opravuje.
 
-> Části označené **(krok 5)** se dokončí při oživení na Pi: vlastní `config.txt`
-> (vypnuté SPI), ovladač USB Wi-Fi adaptéru, obnovení PINu z USB disku. Bez adaptéru
-> vysílá vestavěná Wi-Fi (`technicky_navrh.md`, kap. 8.3).
+> Ovladač USB Wi-Fi adaptéru přibude s vlastním sestavením systému Nerves
+> (`technicky_navrh.md`, kap. 8.2). Do té doby vysílá vestavěná Wi-Fi (kap. 8.3).
 
 ## 1. Co je firmware
 
@@ -64,6 +63,23 @@ mix firmware
 ```
 
 Výsledek: `arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`
+
+`mix deps.get` s `MIX_TARGET=rpi3` poprvé stáhne systém Nerves pro Pi a překladač
+(asi 500 MB do `~/.nerves`). `mix assets.deploy` vytvoří i kopie souborů s otiskem
+v názvu (`priv/static`); git je ignoruje.
+
+### Vlastní config.txt
+
+Raspberry Pi při zapnutí čte `config.txt` ze zaváděcího oddílu. Časomíra má vlastní
+`arclock_firmware/config/rpi3/config.txt` – výchozí soubor systému s jedinou změnou
+`dtparam=spi=off` (GPIO 9, 10 a 11 jsou piny SPI0 a displej je používá jako
+výstupy). Do firmwaru ho dostane kopie `config/rpi3/fwup.conf` ze systému, která se
+od originálu liší jen cestou ke `config.txt`.
+
+**Při povýšení `nerves_system_rpi3`** zkopírujte nový
+`~/.nerves/artifacts/nerves_system_rpi3-portable-<verze>/images/fwup.conf` do
+`config/rpi3/fwup.conf` a zopakujte změnu řádku `file-resource config.txt`
+(i komentář na začátku). Zastaralou kopii odhalí `./test_all.sh`.
 
 Volitelné proměnné prostředí při sestavení:
 
@@ -180,8 +196,18 @@ ssh 192.168.4.1            # přihlásí se klíčem z ~/.ssh, otevře konzoli E
 | `uptime()`, `ifconfig()` | doba běhu, síťová rozhraní |
 | `exit` | odpojení |
 
-Zapomenutý PIN jde obnovit i bez notebooku: USB flash disk s prázdným souborem
-`arclock-reset-pin` zasuňte do Pi a časomíru zapněte **(krok 5)**.
+### Zapomenutý PIN bez notebooku
+
+1. Na USB flash disk naformátovaný **FAT32** (exFAT ani NTFS Pi nepřečte; disky do
+   32 GB bývají z výroby FAT32) uložte prázdný soubor `arclock-reset-pin`
+   (bez přípony – pozor, Windows rády přidají `.txt`).
+2. Disk zasuňte do Pi a časomíru zapněte.
+3. Do 20 s po startu časomíry zazní **5 pípnutí** – PIN je 5678. Ostatní nastavení
+   i předvolby zůstanou.
+4. Disk vytáhněte. Dokud je zasunutý, obnoví se PIN při každém startu.
+
+Disk se připojuje jen pro čtení, nic se na něj nezapisuje. Bez 5 pípnutí: disk
+není FAT32, soubor má jiný název, nebo byl zasunut až po startu.
 
 ## 8. Záloha a obnovení dat
 
@@ -213,7 +239,10 @@ větší úpravě předvoleb.
 | Příznak | Příčina a řešení |
 |---|---|
 | `mix firmware`: *No SSH public keys found in ~/.ssh* | chybí SSH klíč; vytvořit `ssh-keygen -t ed25519` |
-| `mix firmware` / `mix burn`: *fwup not found* | nainstalovat fwup (kap. 2) |
+| `mix firmware` / `mix burn`: *fwup not found* / *fwup is required* | nainstalovat fwup (kap. 2) |
+| `mix assets.deploy`: *Could not resolve "phoenix-colocated/arclock_ui"* | starší verze aliasu bez `compile`; aktualizovat `arclock_ui/mix.exs` |
+| Displej nesvítí nebo některá číslice nereaguje | nejdřív test displeje v Nastavení; je-li zapnuté SPI, piny 9/10/11 nefungují. V konzoli `Path.wildcard("/dev/spidev*")` musí vrátit `[]` (jinak firmware nevznikl s `config/rpi3/config.txt`) |
+| Obnovení PINu z USB disku nefunguje | disk musí být FAT32 a soubor přesně `arclock-reset-pin`; log v konzoli: `RingLogger.grep(~r/USB/)` |
 | Varování o nesouladu verze Erlang/OTP | verze v `.tool-versions` neodpovídá systému Nerves; po aktualizaci `nerves_system_rpi3` ověřit jeho verzi OTP v CHANGELOG systému |
 | `mix upload`: odmítnuto, firmware není potvrzený | předchozí aktualizace ještě nedoběhla nebo se nepotvrdila; restart Pi, případně `Nerves.Runtime.revert()` |
 | `mix upload`: *host key verification failed* | po nové instalaci má Pi nový klíč hostitele; smazat záznam: `ssh-keygen -R 192.168.4.1` |

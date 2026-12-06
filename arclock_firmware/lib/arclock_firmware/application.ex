@@ -34,9 +34,8 @@ defmodule ArclockFirmware.Application do
   else
     defp target_children() do
       [
-        # Children for all targets except host
-        # Starts a worker by calling: Target.Worker.start_link(arg)
-        # {Target.Worker, arg},
+        # Obnovení PINu USB flash diskem se souborem arclock-reset-pin
+        ArclockFirmware.PinReset
       ]
     end
   end

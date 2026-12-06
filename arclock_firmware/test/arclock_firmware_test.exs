@@ -69,4 +69,96 @@ defmodule ArclockFirmwareTest do
       assert c.dnsd.records == [{"casomira", "192.168.4.1"}]
     end
   end
+
+  describe "config.txt" do
+    test "SPI vypnuté, vestavěná Wi-Fi nevypnutá; fwup.conf ho použije" do
+      txt = File.read!("config/rpi3/config.txt")
+      assert txt =~ ~r/^dtparam=spi=off$/m
+      refute txt =~ ~r/^dtparam=spi=on/m
+      refute txt =~ ~r/^dtoverlay=disable-wifi/m
+
+      conf = File.read!("config/rpi3/fwup.conf")
+
+      assert conf =~
+               ~s(file-resource config.txt { host-path = "${NERVES_APP}/config/rpi3/config.txt" })
+
+      {cfg, _} = Config.Reader.read_imports!("config/target.exs", env: :prod, target: :rpi3)
+      assert cfg[:nerves][:firmware][:fwup_conf] == "config/rpi3/fwup.conf"
+    end
+
+    # Po povýšení nerves_system_rpi3 musí být kopie fwup.conf aktuální.
+    test "fwup.conf se od systému liší jen cestou ke config.txt" do
+      version_file = "deps/nerves_system_rpi3/VERSION"
+
+      with true <- File.exists?(version_file),
+           version = version_file |> File.read!() |> String.trim(),
+           sys =
+             Path.expand(
+               "~/.nerves/artifacts/nerves_system_rpi3-portable-#{version}/images/fwup.conf"
+             ),
+           true <- File.exists?(sys) do
+        strip = fn text ->
+          text
+          |> String.split("\n")
+          |> Enum.reject(&(String.starts_with?(&1, "#") or &1 =~ "config.txt { host-path"))
+        end
+
+        assert strip.(File.read!("config/rpi3/fwup.conf")) == strip.(File.read!(sys)),
+               "config/rpi3/fwup.conf je zastaralý – zkopírujte #{sys} a zopakujte změnu cesty ke config.txt"
+      else
+        # Systém pro Pi není stažený (MIX_TARGET=rpi3 mix deps.get) – nelze porovnat.
+        _ -> :ok
+      end
+    end
+  end
+
+  describe "obnovení PINu z USB disku" do
+    alias ArclockFirmware.PinReset
+
+    @tag :tmp_dir
+    test "najde oddíly USB disků, SD kartu vynechá", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join([dir, "mmcblk0", "mmcblk0p1"]))
+      File.mkdir_p!(Path.join([dir, "sda", "sda1"]))
+      File.mkdir_p!(Path.join([dir, "sda", "sda2"]))
+      File.mkdir_p!(Path.join([dir, "sdb", "queue"]))
+      assert PinReset.devices(dir) == ["/dev/sda1", "/dev/sda2", "/dev/sdb"]
+    end
+
+    @tag :tmp_dir
+    test "soubor arclock-reset-pin → obnova; bez souboru nic", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join([dir, "sys", "sda", "sda1"]))
+      usb = Path.join(dir, "usb")
+      File.mkdir_p!(usb)
+      mount = fn "/dev/sda1", fun -> fun.(usb) end
+      me = self()
+
+      opts = [
+        sys_block: Path.join(dir, "sys"),
+        mount: mount,
+        on_reset: fn -> send(me, :reset) end
+      ]
+
+      assert PinReset.run(opts) == :no_file
+      refute_received :reset
+
+      File.write!(Path.join(usb, "arclock-reset-pin"), "")
+      assert PinReset.run(opts) == :reset
+      assert_received :reset
+    end
+
+    @tag :tmp_dir
+    test "bez disku čeká nejvýš daný čas", %{tmp_dir: dir} do
+      opts = [sys_block: dir, wait_ms: 30, step_ms: 10, on_reset: fn -> flunk("reset") end]
+      assert PinReset.run(opts) == :no_disk
+    end
+
+    test "nepřipojitelný oddíl (např. exFAT) PIN nezmění" do
+      # mount vrátí false jako mount_ro/2 při chybě
+      dir = System.tmp_dir!() |> Path.join("pr#{System.unique_integer([:positive])}")
+      File.mkdir_p!(Path.join([dir, "sda", "sda1"]))
+      opts = [sys_block: dir, mount: fn _, _ -> false end, on_reset: fn -> flunk("reset") end]
+      assert PinReset.run(opts) == :no_file
+      File.rm_rf!(dir)
+    end
+  end
 end

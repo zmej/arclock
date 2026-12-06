@@ -61,7 +61,7 @@ Erlang/Elixir a naše aplikace, nic dalšího.
 | Jednotky | GPIO 6 | GPIO 13 | GPIO 19 | GPIO 26 |
 | Bzučák | GPIO 21 (1 = zní) | | | |
 
-> **Pozor – SPI:** GPIO 9, 10, 11 jsou piny SPI0. V `config.txt` systému Nerves pro RPi 3 musí být SPI **vypnuté** (`dtparam=spi=off` nebo bez `dtparam=spi=on`), jinak piny nepůjde použít jako výstupy. Ověřit při oživení (kap. 12).
+> **Pozor – SPI:** GPIO 9, 10, 11 jsou piny SPI0. Systém Nerves pro RPi 3 má v `config.txt` SPI zapnuté, proto má firmware vlastní `config/rpi3/config.txt` s `dtparam=spi=off` (zavádí ho kopie `config/rpi3/fwup.conf`, viz `firmware.md`, kap. 3). Ověřit při oživení (kap. 12).
 
 ### 2.2 Kód znaků řadiče číslic (z v2)
 
@@ -394,7 +394,7 @@ a výpadek adaptéru nebo kabelu k anténě neznamená konec ovládání.
 * **Ochrana proti zkoušení:** po 5 chybných pokusech se zadávání PINu na 30 s zablokuje (celá časomíra, ne jen jedno zařízení – adresy z DHCP se mohou měnit).
 * **Sledující LiveView:** vlastní obrazovky (Závod, Přestávka, Eliminace, Finále) jen se zobrazením – bez ovládacích prvků, bez Předvoleb a Nastavení. Sledující si obrazovku volí sám; nijak tím neovlivní ovládajícího.
 * **Zapomenutý PIN – obnovení na 5678** (schváleno):
-  1. vložit do Pi USB flash disk se souborem `arclock-reset-pin` (prázdný soubor) a časomíru zapnout – při startu se PIN nastaví na výchozí, ostatní nastavení i předvolby zůstanou; nebo
+  1. vložit do Pi USB flash disk (FAT32) se souborem `arclock-reset-pin` (prázdný soubor) a časomíru zapnout – při startu se PIN nastaví na výchozí, ostatní nastavení i předvolby zůstanou; potvrzení 5 pípnutí. `ArclockFirmware.PinReset` hledá disk 20 s po startu, oddíly (`/dev/sd*`) připojí jen pro čtení (`mount -t vfat -o ro`); jádro systému exFAT ani NTFS neumí. Disk se nemění, proto ho je třeba po obnově vytáhnout; nebo
   2. přes SSH (`ssh 192.168.4.1`, klíč správce) příkazem `Arclock.Settings.reset_pin()`.
 * Heslo Wi-Fi a PIN jsou dvě různé věci: heslo Wi-Fi pustí zařízení do sítě (sledovat), PIN dovolí ovládat.
 
@@ -482,7 +482,7 @@ test chybu našel a vypsal nejkratší posloupnost, která ji způsobí.
 2. **`arclock_core`**: model předvoleb + vestavěné předvolby, `Race.Core` – kvalifikace, pak dostřel, přestávka, eliminace, finále; testy podle kap. 10.1.
 3. **`Race.Server`** s časováním (kap. 5) a simulovaným HW; ukládání (kap. 7).
 4. **`arclock_ui`**: převod HTML/CSS prototypu do HEEx komponent, napojení na PubSub; testy LiveView.
-5. **`arclock_firmware`**: Nerves rpi3, GPIO ovladače, `config.txt` (SPI vypnuté), VintageNet AP + DNS, port 80, USB Wi-Fi adaptér s externí anténou (vlastní systém Nerves, kap. 8.2; výběr rozhraní s náhradou je hotový, kap. 8.3), obnovení PINu z USB flash disku.
+5. **`arclock_firmware`**: Nerves rpi3, GPIO ovladače, `config.txt` (SPI vypnuté), VintageNet AP + DNS, port 80, výběr Wi-Fi rozhraní s náhradou (kap. 8.3), obnovení PINu z USB flash disku – hotovo. Zbývá ovladač USB Wi-Fi adaptéru ve vlastním systému Nerves (kap. 8.2), až bude adaptér koupený.
 6. **Oživení na Pi**: test displeje a bzučáku, měření časování, test výpadku napájení, dosah Wi-Fi v terénu.
 7. **Zkušební provoz** na tréninku, pak závod. SD karta s v2 zůstává jako záloha.
 

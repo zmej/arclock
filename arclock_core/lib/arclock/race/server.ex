@@ -90,6 +90,10 @@ defmodule Arclock.Race.Server do
 
   @impl true
   def init(_opts) do
+    # Persist dekóduje s :safe – přijme jen atomy, které už existují. Definují je
+    # moduly jádra; při vývoji (líné načítání modulů) by se jinak uložená pozice
+    # zahodila jako poškozená.
+    Enum.each([Core, Arclock.Presets, Settings], &Code.ensure_loaded!/1)
     settings = Settings.load()
     Buzzer.configure(settings.tone_ms, settings.gap_ms)
     core = Core.restore(load(:presets), load(:position))

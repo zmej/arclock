@@ -71,5 +71,6 @@ Hotovo (kroky 1, 2 a 4 postupu v `docs/technicky_navrh.md`, kap. 12, a podstatn�
   volba Automaticky / Jen vestavěná v Nastavení (kap. 8.3).
 * `arclock_firmware` – GPIO ovladače, piny z v2, port 80, AP + DHCP + DNS.
 
-Zbývá (krok 5): vlastní `config.txt` – vypnout SPI; vlastní systém Nerves
-s ovladačem USB adaptéru (kap. 8.2); obnovení PINu z USB disku.
+Krok 5: vlastní `config.txt` (vypnuté SPI) a obnovení PINu z USB disku jsou hotové.
+Zbývá vlastní systém Nerves s ovladačem USB Wi-Fi adaptéru (kap. 8.2), až bude
+adaptér koupený, a oživení na Pi (krok 6).

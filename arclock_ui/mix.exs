@@ -68,7 +68,7 @@ defmodule Arclock.MixProject do
       setup: ["deps.get", "assets.setup", "assets.build"],
       "assets.setup": ["esbuild.install --if-missing"],
       "assets.build": ["compile", "esbuild arclock_ui"],
-      "assets.deploy": ["esbuild arclock_ui --minify", "phx.digest"],
+      "assets.deploy": ["compile", "esbuild arclock_ui --minify", "phx.digest"],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"],
       test: [&clean_test_data/1, "test"]
     ]
