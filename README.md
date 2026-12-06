@@ -8,7 +8,8 @@
 | `docs/popis_zavodu.md` | průběh závodu a požadavky |
 | `docs/navrh_UI.md` | návrh uživatelského rozhraní |
 | `docs/wireframes.html` | spustitelný prototyp – **referenční chování** |
-| `docs/technicky_navrh.md` | technický návrh (architektura, časování, síť, PIN) |
+| `docs/technicky_navrh.md` | technický návrh (proč Nerves, architektura, časování, síť, PIN, testy a invarianty) |
+| `docs/firmware.md` | sestavení firmwaru, instalace, aktualizace, záloha, SSH konzole |
 | `docs/manual/Archery_Clock_gen3_manual.pdf` | uživatelský manuál |
 
 ## Struktura (Nerves „poncho“)
@@ -36,13 +37,16 @@ Pro hostové testy `arclock_firmware` je potřeba systémová knihovna libmnl
 
 ## Firmware
 
+Podrobně v `docs/firmware.md`. Zkráceně:
+
 ```sh
+cd arclock_ui && MIX_ENV=prod mix assets.deploy && cd ..
 cd arclock_firmware
 export MIX_TARGET=rpi3 MIX_ENV=prod
 mix deps.get
-mix firmware            # vyžaduje fwup
-mix burn                # zápis na SD kartu
-mix upload 192.168.4.1  # aktualizace po Wi-Fi (SSH klíč)
+mix firmware                  # vyžaduje fwup
+mix burn                      # nová SD karta (smaže i /data)
+mix upload 192.168.4.1        # aktualizace po Wi-Fi, data zůstanou
 ```
 
 Wi-Fi: SSID **ArcheryClock**, adresa **http://192.168.4.1** nebo **http://casomira**.

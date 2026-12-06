@@ -22,7 +22,33 @@ Verze 0.1 · 6. 12. 2026 · navazuje na `navrh_UI.md`, `popis_zavodu.md` a proto
 | Riziko poškození SD karty při vytažení ze zásuvky | Raspbian s RW systémem | Nerves: systém jen pro čtení, data v malém oddílu s atomickým zápisem (kap. 7) |
 | Po výpadku se ztratí pozice závodu | Stav jen v paměti | Uložení pozice po každé změně, dialog „Závod byl přerušen“ (kap. 7) |
 | Safari zapomínalo nastavení | Část stavu v prohlížeči | Veškerý stav na serveru, LiveView jen vykresluje |
-| Ruční instalace, záloha přes `image-backup` | Raspbian | Firmware jako jeden soubor `.fw`, nahrání přes `mix burn` / `mix upload`, A/B oddíly s návratem (kap. 9) |
+| Ruční instalace, záloha přes `image-backup` | Raspbian | Firmware jako jeden soubor `.fw`, nahrání přes `mix burn` / `mix upload`, A/B oddíly s návratem (kap. 1.1, 9, `firmware.md`) |
+
+### 1.1 Proč Nerves
+
+[Nerves](https://nerves-project.org) z Elixirové aplikace vyrobí celý systém pro Raspberry Pi. Nevzniká
+Raspberry Pi OS s doinstalovanými programy, ale jeden soubor firmwaru: minimální Linux,
+Erlang/Elixir a naše aplikace, nic dalšího.
+
+**Proč právě pro časomíru:**
+
+| Výhoda | Co to znamená v provozu |
+|---|---|
+| Systém jen pro čtení | Časomíra se vypíná vytažením ze zásuvky. Systémový oddíl se nikdy nezapisuje, takže se nepoškodí. Data jsou v malém samostatném oddílu `/data` s atomickým zápisem (kap. 7). Raspberry Pi OS v2 tímto riskoval poškození karty. |
+| Rychlý a stále stejný start | Naběhne za 10–15 s. Nespouštějí se žádné zbytečné služby a nic se samo neaktualizuje: časomíra se za rok chová stejně jako dnes. |
+| Bezpečné aktualizace A/B | Nová verze se zapíše do druhého oddílu. Když nenaběhne, Pi se samo vrátí ke staré. Aktualizace jde po Wi-Fi jedním příkazem a předvolby zůstanou. |
+| Firmware = jeden soubor | Náhradní SD karta je jen zápis souboru `.fw`. Žádná ruční instalace ani záloha celé karty (`image-backup` z v2). Starší verze jde kdykoli zapsat z archivu. |
+| Vše v jednom projektu | Ovladače pinů, Wi-Fi přístupový bod, DHCP, DNS, web i logika jsou v Elixiru a v konfiguraci projektu (v gitu). Žádné ruční úpravy systémových souborů na Pi. |
+| Vývoj na notebooku | Logika i rozhraní se vyvíjejí a testují na notebooku se simulovaným displejem a bzučákem. Na Pi jde až hotová verze. |
+| Samoopravný běh | Erlang/OTP hlídá procesy: když spadne např. ovladač bzučáku, sám se restartuje a odpočet běží dál. |
+| Vzdálená konzole | Přes SSH se lze připojit přímo do běžící aplikace: stav závodu, log, obnovení PINu, návrat verze. |
+
+**Nevýhody a jak je řešíme:**
+
+* První sestavení stahuje systém pro Pi a překladač (stovky MB) a potřebuje nástroj `fwup`. Jde o jednorázovou přípravu notebooku (`firmware.md`, kap. 2).
+* Na Pi nejde jen tak doinstalovat program nebo ovladač. Ovladač USB Wi-Fi adaptéru musí být v systému Nerves pro RPi 3, proto se adaptér vybírá podle podporovaných čipů (kap. 8.1, 14).
+* Hlavní verze Erlang/OTP na notebooku musí odpovídat systému Nerves (nyní OTP 29).
+* Ladí se přes SSH konzoli Elixiru, ne přes běžný linuxový shell.
 
 ## 2. Hardware (beze změny)
 
@@ -274,23 +300,25 @@ Vypínání: jako dosud vytažením ze zásuvky – žádný povel „vypnout“
 
 ## 9. Sestavení, instalace a aktualizace
 
+Podrobný postup je v **`firmware.md`**: příprava notebooku, sestavení, první instalace,
+aktualizace, návrat verze, SSH konzole, záloha dat a řešení problémů. Přehled:
+
 | Úkon | Postup |
 |---|---|
-| Vývoj na notebooku | `cd arclock_ui && mix phx.server` – simulovaný displej a bzučák (displej v okně, pípnutí v logu/prohlížeči) |
-| Sestavení firmwaru | `cd arclock_firmware && MIX_TARGET=rpi3 mix firmware` → `arclock.fw` |
-| První instalace | `mix burn` na SD kartu (nebo `fwup arclock.fw` na jiném počítači) |
-| Aktualizace | po Wi-Fi: `mix upload 192.168.4.1` (SSH s klíčem), nebo znovu `mix burn` |
-| Bezpečnost aktualizace | A/B oddíly firmwaru: nová verze se zapíše do druhého oddílu; když nenaběhne, Pi se vrátí ke staré. Oddíl `/data` (předvolby) zůstává. |
-| Záloha | soubor `arclock.fw` stačí uložit (≈ 30–50 MB); záloha předvoleb = kopie `/data/arclock/presets.etf` přes SSH (volitelně stažení/nahrání v Nastavení) |
-
-Náhradní SD karta = libovolná karta + `mix burn`; odpadá problém s velikostmi karet z v2.
+| Vývoj na notebooku | `cd arclock_ui && mix phx.server` – simulovaný displej a bzučák |
+| Testy | `./test_all.sh` |
+| Sestavení firmwaru | `cd arclock_ui && MIX_ENV=prod mix assets.deploy`, pak `cd arclock_firmware && MIX_TARGET=rpi3 MIX_ENV=prod mix firmware` → `_build/rpi3_prod/nerves/images/arclock_firmware.fw` |
+| První instalace | `mix burn` na SD kartu (smaže i `/data`), nebo `fwup soubor.fw` na jiném počítači |
+| Aktualizace | po Wi-Fi `mix upload 192.168.4.1` (SSH klíč vložený při sestavení), nebo `mix burn --task upgrade`; `/data` zůstává |
+| Bezpečnost aktualizace | A/B oddíly: nová verze se zapíše do neaktivního oddílu a potvrdí se až po úspěšném startu aplikace, jinak se Pi vrátí ke staré. Ručně `Nerves.Runtime.revert()`. |
+| Záloha | archiv souborů `.fw` podle verzí (+ `git tag`); předvolby přes SFTP z `/data/arclock/presets.etf` |
 
 ## 10. Testování
 
 | Úroveň | Co | Jak |
 |---|---|---|
 | Jednotkové testy jádra | všechny přechody stavů, signály, mezní případy | ExUnit nad `Race.Core.handle/3` s umělým časem – bez čekání. Scénáře převzaté z ověřování prototypu (kap. 10.1). |
-| Vlastnostní testy | invarianty: displej má vždy 3 znaky z povolené sady; každý konec sady = 3 pípnutí; pozice se nikdy nedostane mimo rozsah předvolby | `StreamData`, náhodné posloupnosti povelů a tiků |
+| Vlastnostní testy | invarianty – úplný seznam v kap. 10.2 | `StreamData`, náhodné posloupnosti povelů, tiků a čekání |
 | Časování | drift odpočtu, přesnost okamžiku pípnutí | test `Race.Server` s injektovanými hodinami; na Pi měření logovaných časů zápisů GPIO (volitelně logický analyzátor na GPIO 21 a jednotkách) |
 | LiveView | obrazovky, povolená tlačítka, zamykání navigace | `Phoenix.LiveViewTest` |
 | Ukládání | výpadek uprostřed zápisu | test s přerušením mezi `write` a `rename`; na Pi opakované vytažení napájení během závodu |
@@ -310,6 +338,33 @@ Náhradní SD karta = libovolná karta + `mix burn`; odpadá problém s velikost
 * Dostřel: rychlé volby po šípech, maximum = délka sady části závodu, návrat na volající obrazovku, pozice beze změny.
 * Přestávka: minuty → při 120 s 1 pípnutí a sekundy, 60 s 2 pípnutí, 0 3 pípnutí.
 * Restart: obnovení pozice, oprava pozice v dialogu, Začít znovu.
+
+Testy: `arclock_core/test/arclock/race/qual_test.exs` (kvalifikace, pauza, ukončení,
+rozstřel) a `other_test.exs` (dostřel, přestávka, eliminace, finále, předvolby, restart).
+Čas je simulovaný (`test/support/race_sim.ex`), testy tedy nečekají.
+
+### 10.2 Invarianty (vlastnostní testy)
+
+Ověřují se v `arclock_core/test/arclock/race/property_test.exs` (funkce `check_invariants/2`).
+StreamData generuje náhodné posloupnosti až 400 kroků: povely ze všech částí závodu,
+tiky a čekání v délce zlomků sekundy. Po **každém** kroku musí platit:
+
+1. **Displej** má vždy přesně 3 znaky a jen ze sady, kterou umí řadiče (`0–9`, `A–D`, `-`, mezera).
+2. **Každý konec sady = 3 pípnutí.** Skončí-li odpočet povelem (ukončení, zrušení
+   v nástupu), obsahují efekty toho kroku `{:beep, 3}`.
+3. **Konec odpočtu časem** (přechod do stavu „0“) obsahuje `{:beep, 3}` ve stejném
+   kroku jako zobrazení `0`.
+4. **Displej se nemění bez efektu:** každá změna textu je doprovázena efektem `{:display, text}`.
+5. **Pozice kvalifikace v rozsahu aktivní předvolby:** sada v `1..počet sad` dané
+   fáze (trénink/kvalifikace), řada v rozsahu počtu řad (dokud není kvalifikace dokončená).
+6. **Sady eliminace a finále** jsou vždy ≥ 1; zbývající čas odpočtu nikdy není záporný.
+
+Druhá vlastnost ověřuje totéž po **restartu**: z náhodného rozběhnutého stavu se
+vytvoří uložená data, `Race.Core.restore/2` z nich obnoví stav (vždy bez běžícího
+odpočtu) a na něm běží další náhodná posloupnost.
+
+Kontrola citlivosti: po dočasném odstranění 3 pípnutí při ukončení sady vlastnostní
+test chybu našel a vypsal nejkratší posloupnost, která ji způsobí.
 
 ## 11. Nastavení a servis (rozšíření oproti prototypu)
 

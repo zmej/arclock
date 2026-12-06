@@ -67,6 +67,9 @@ config :arclock_ui, ArclockWeb.Endpoint,
   url: [host: "casomira"],
   http: [ip: {0, 0, 0, 0}, port: 80],
   check_origin: false,
+  # Časomíra běží jen na HTTP ve vlastní síti; prod.exs z arclock_ui zapíná
+  # přesměrování na HTTPS, které by stránku na Pi znefunkčnilo.
+  force_ssl: false,
   server: true,
   code_reloader: false,
   # Klíč pro podpis relací (PIN ovládajícího). Nový klíč při každém sestavení
