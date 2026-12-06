@@ -115,8 +115,9 @@ Jediné místo, kde se mění stav závodu, je `Race.Server`. LiveView nemá vla
 
 ```elixir
 @spec handle(state, event, now_ms) :: {state, [effect]}
-# event:  {:cmd, :start} | {:cmd, :switch} | {:cmd, :pause} | {:tick, n} | ...
-# effect: {:display, "A 7"} | {:beep, 3} | {:persist, snapshot} | {:schedule_tick, at_ms} | :cancel_ticks
+# event:  {:cmd, :start_qual} | {:cmd, :switch} | {:cmd, :pause} | {:tick, at_ms} | ...
+# effect: {:display, "A 7"} | {:beep, 3} | {:schedule_tick, at_ms} | :cancel_ticks
+#         | {:persist, :position | :presets, data} | {:reply, term} | :display_test
 ```
 
 Nemá vedlejší účinky ani hodiny – čas dostává jako parametr. Díky tomu je celá logika testovatelná bez čekání a bez hardwaru (kap. 10). `Race.Server` jen předává události jádru a vykonává efekty.
@@ -143,17 +144,19 @@ Povely odpovídají tlačítkům UI (kap. 3 v `navrh_UI.md`). Každý povel jád
 
 | Povel | Zdroj | Poznámka |
 |---|---|---|
-| `start_qual`, `start_elim`, `start_fin`, `start_dost(secs)`, `start_brk(min)` | START | spustí nástup (2 pípnutí), u přestávky rovnou minuty |
-| `qual_shootoff`, `elim_shootoff`, `fin_shootoff` | Rozstřel | |
+| `start_qual`, `start_elim`, `start_fin`, `{:start_dost, s}`, `{:start_brk, min}` | START | nástup (2 pípnutí); přestávka rovnou minuty, bez signálu |
+| `qual_shootoff`, `elim_shootoff`, `fin_shootoff` | Rozstřel | kvalifikace jen po dokončení |
 | `pause` / `resume` | Pauza / Pokračovat | 3 / 1 pípnutí; resume v nástupu = nový celý nástup, 2 pípnutí |
 | `end` | Ukončit sadu / rozstřel / přestávku | v nástupu = zrušení bez posunu pozice; vždy 3 pípnutí |
-| `switch` | PŘEPNOUT | ochrana proti dvojitému klepnutí: ignoruje se do **800 ms** po předchozím přepnutí |
-| `set_position(...)` | Upravit pozici, dialog po restartu | jen bez běžícího odpočtu |
-| `next_qual`, `elim_next_round`, `fin_next_match`, `fin_starter(i)`, `skip_break` | | |
-| `load_preset(id)`, `save_preset(p)`, `delete_preset(id)` | Předvolby | potvrzení dělá UI (3 povolená potvrzení) |
+| `switch` | PŘEPNOUT | jen ve střelbě bez pauzy; ignoruje se do **800 ms** po předchozím přepnutí |
+| `{:brk_add, ±1}` | Přestávka ±1 min | |
+| `{:go, obrazovka}`, `{:go, :dostrel, odkud}`, `dost_again` | navigace ovládajícího | mění jen to, co displej ukazuje v klidu; během odpočtu jen na jeho obrazovku |
+| `qual_toggle_phase`, `{:qual_step, ±1}`, `{:qual_shift, "AB" \| "CD"}`, `elim_toggle_phase`, `{:elim_step, ±1}` | Upravit pozici, dialog po restartu | jen bez běžícího odpočtu |
+| `next_qual`, `skip_break`, `take_break`, `elim_new_round`, `fin_new_match`, `{:fin_starter, 0 \| 1}` | | |
+| `{:load_preset, id}`, `{:save_preset, p}`, `{:delete_preset, id}` | Předvolby | potvrzení dělá UI; odpověď `{:ok, id}` / `{:error, …}` |
 | `restart_continue`, `restart_fresh` | dialog po restartu | |
-| `test_beep(n)`, `test_display` | Nastavení | |
-| `set_beep(tone_ms, gap_ms)`, `change_pin(new)` | Nastavení | jen ovládající; uloží se hned (kap. 7) |
+| `{:test_beep, n}`, `test_display` | Nastavení | |
+| `Race.Server.set_beep/2`, změna PINu | Nastavení | mimo jádro (nastavení drží server); jen ovládající; uloží se hned (kap. 7) |
 
 Všechny povely kromě zadání PINu smí poslat jen **ovládající** relace (kap. 8a). Kontrolu dělá server; sledující LiveView povely vůbec nenabízí, a i kdyby je prohlížeč poslal, zahodí se.
 

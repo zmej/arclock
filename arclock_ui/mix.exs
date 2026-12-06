@@ -35,6 +35,9 @@ defmodule Arclock.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
+  # Testy začínají bez uložených dat z minulého běhu (Race.Server je načítá při startu).
+  defp clean_test_data(_), do: File.rm_rf!(Path.expand("_build/test_data", __DIR__))
+
   # Specifies your project dependencies.
   #
   # Type `mix help deps` for examples and options.
@@ -85,7 +88,8 @@ defmodule Arclock.MixProject do
         "esbuild arclock_ui --minify",
         "phx.digest"
       ],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"],
+      test: [&clean_test_data/1, "test"]
     ]
   end
 end

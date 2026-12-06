@@ -21,8 +21,14 @@ defmodule Arclock.Race.Server do
 
   def subscribe, do: Phoenix.PubSub.subscribe(Arclock.PubSub, @topic)
 
-  @doc "Povel z UI. Oprávnění (role ovládající) ověřuje volající vrstva podle `pin_version`."
+  @doc """
+  Povel z UI. Oprávnění (role ovládající) ověřuje volající vrstva podle `pin_version`.
+  Vrací `:ok`, případně odpověď jádra (např. `{:ok, id}` po uložení předvolby).
+  """
   def command(cmd), do: GenServer.call(__MODULE__, {:cmd, cmd})
+
+  @doc "Délka tónu a mezery bzučáku (100–2000 ms po 50). Platí hned a uloží se."
+  def set_beep(tone_ms, gap_ms), do: GenServer.call(__MODULE__, {:set_beep, tone_ms, gap_ms})
 
   def view_state, do: GenServer.call(__MODULE__, :view_state)
 
@@ -35,13 +41,51 @@ defmodule Arclock.Race.Server do
   def init(_opts) do
     settings = Settings.load()
     Buzzer.configure(settings.tone_ms, settings.gap_ms)
-    {core, effects} = Core.boot(Core.new())
+    core = Core.restore(load(:presets), load(:position))
+    {core, effects} = Core.boot(core)
     st = %{core: core, settings: settings, epoch: 0}
-    {:ok, run_effects(st, effects)}
+    {st, _reply} = run_effects(st, effects)
+    {:ok, st}
+  end
+
+  @files %{position: "position", presets: "presets"}
+  @schema 1
+
+  defp load(what) do
+    case Arclock.Persist.read(@files[what], @schema) do
+      {:ok, data} ->
+        data
+
+      {:error, :enoent} ->
+        nil
+
+      {:error, reason} ->
+        Logger.warning(
+          "#{@files[what]}.etf nelze načíst (#{inspect(reason)}), použijí se výchozí hodnoty"
+        )
+
+        nil
+    end
   end
 
   @impl true
-  def handle_call({:cmd, cmd}, _from, st), do: {:reply, :ok, dispatch(st, {:cmd, cmd})}
+  def handle_call({:cmd, cmd}, _from, st) do
+    {st, reply} = dispatch(st, {:cmd, cmd})
+    {:reply, reply, st}
+  end
+
+  def handle_call({:set_beep, tone, gap}, _from, st) do
+    case Settings.put_beep(st.settings, tone, gap) do
+      {:ok, settings} ->
+        Buzzer.configure(tone, gap)
+        :ok = Settings.save(settings)
+        {:reply, :ok, %{st | settings: settings}}
+
+      err ->
+        {:reply, err, st}
+    end
+  end
+
   def handle_call(:view_state, _from, st), do: {:reply, Core.view_state(st.core), st}
   def handle_call(:settings, _from, st), do: {:reply, st.settings, st}
 
@@ -53,19 +97,26 @@ defmodule Arclock.Race.Server do
   end
 
   @impl true
-  def handle_info({:tick, epoch, n}, %{epoch: epoch} = st),
-    do: {:noreply, dispatch(st, {:tick, n})}
+  def handle_info({:tick, epoch, at}, %{epoch: epoch} = st) do
+    {st, _reply} = dispatch(st, {:tick, at})
+    {:noreply, st}
+  end
 
   def handle_info({:tick, _stale, _n}, st), do: {:noreply, st}
 
   defp dispatch(st, event) do
     {core, effects} = Core.handle(st.core, event, now())
-    st = run_effects(%{st | core: core}, effects)
+    {st, reply} = run_effects(%{st | core: core}, effects)
     Phoenix.PubSub.broadcast(Arclock.PubSub, @topic, {:race, Core.view_state(core)})
-    st
+    {st, reply}
   end
 
-  defp run_effects(st, effects), do: Enum.reduce(effects, st, &effect/2)
+  defp run_effects(st, effects) do
+    Enum.reduce(effects, {st, :ok}, fn
+      {:reply, r}, {st, _} -> {st, r}
+      fx, {st, r} -> {effect(fx, st), r}
+    end)
+  end
 
   defp effect({:display, text}, st), do: tap(st, fn _ -> Display.show(text) end)
   defp effect({:beep, n}, st), do: tap(st, fn _ -> Buzzer.play(n) end)
@@ -77,10 +128,10 @@ defmodule Arclock.Race.Server do
     st
   end
 
-  defp effect({:persist, snapshot}, st) do
-    case Arclock.Persist.write("position", 1, snapshot) do
+  defp effect({:persist, what, data}, st) do
+    case Arclock.Persist.write(@files[what], @schema, data) do
       :ok -> :ok
-      err -> Logger.error("Uložení pozice selhalo: #{inspect(err)}")
+      err -> Logger.error("Uložení #{@files[what]}.etf selhalo: #{inspect(err)}")
     end
 
     st

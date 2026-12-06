@@ -51,15 +51,16 @@ proměnnou `ARCLOCK_WIFI_PSK`).
 
 ## Stav
 
-Hotová kostra (krok 1 postupu v `docs/technicky_navrh.md`, kap. 12):
+Hotovo (kroky 1–2 postupu v `docs/technicky_navrh.md`, kap. 12, a podstatná část kroku 3):
 
-* `arclock_core` – vestavěné předvolby a validace, nastavení (tón/mezera, PIN
-  PBKDF2, `pin_version`), ukládání s verzí a CRC, kód znaků, displej (init „888“,
-  test), neblokující bzučák, `Race.Core` (stav, displej v klidu, servisní povely),
-  `Race.Server` (tiky na absolutní čas s epochou, efekty, PubSub).
+* `arclock_core` – celá logika závodu v `Race.Core` (kvalifikace s 1–2 řadami,
+  trénink, nabídka přestávky, rozstřel po kvalifikaci, dostřel, přestávka,
+  eliminace, finále jednotlivců i týmů, pauza, ukončení, předvolby, obnovení po
+  restartu); `Race.Server` s tiky na absolutní čas, ukládáním pozice
+  a předvoleb a nastavením bzučáku. Testy scénářů z kap. 10.1 a vlastnostní
+  testy (StreamData).
 * `arclock_ui` – zástupná stránka se zrcadlem displeje a testem bzučáku/displeje.
 * `arclock_firmware` – GPIO ovladače, piny z v2, port 80, AP + DHCP + DNS.
 
-Zbývá v dalších krocích: logika závodu (krok 2–3), obrazovky z prototypu a PIN
-v UI (krok 4), vlastní `config.txt` – vypnout SPI a vestavěnou Wi-Fi, USB
-adaptér, obnovení PINu z USB disku (krok 5).
+Zbývá: obrazovky z prototypu a PIN v UI (krok 4), vlastní `config.txt` –
+vypnout SPI a vestavěnou Wi-Fi, USB adaptér, obnovení PINu z USB disku (krok 5).
