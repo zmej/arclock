@@ -46,7 +46,7 @@ Erlang/Elixir a naše aplikace, nic dalšího.
 **Nevýhody a jak je řešíme:**
 
 * První sestavení stahuje systém pro Pi a překladač (stovky MB) a potřebuje nástroj `fwup`. Jde o jednorázovou přípravu notebooku (`firmware.md`, kap. 2).
-* Na Pi nejde jen tak doinstalovat program nebo ovladač. Ovladač USB Wi-Fi adaptéru musí být v systému Nerves pro RPi 3, proto se adaptér vybírá podle podporovaných čipů (kap. 8.1, 14).
+* Na Pi nejde jen tak doinstalovat program nebo ovladač. Ovladač USB Wi-Fi adaptéru musí být v systému Nerves pro RPi 3, proto je pro adaptér potřeba vlastní sestavení systému (kap. 8.2). Do té doby vysílá vestavěná Wi-Fi (kap. 8.3).
 * Hlavní verze Erlang/OTP na notebooku musí odpovídat systému Nerves (nyní OTP 29).
 * Ladí se přes SSH konzoli Elixiru, ne přes běžný linuxový shell.
 
@@ -182,7 +182,7 @@ Povely odpovídají tlačítkům UI (kap. 3 v `navrh_UI.md`). Každý povel jád
 | `{:load_preset, id}`, `{:save_preset, p}`, `{:delete_preset, id}` | Předvolby | potvrzení dělá UI; odpověď `{:ok, id}` / `{:error, …}` |
 | `restart_continue`, `restart_fresh` | dialog po restartu | |
 | `{:test_beep, n}`, `test_display` | Nastavení | |
-| `Race.Server.set_beep/2`, změna PINu | Nastavení | mimo jádro (nastavení drží server); jen ovládající; uloží se hned (kap. 7) |
+| `Race.Server.set_beep/2`, změna PINu, `set_wifi_mode/1` | Nastavení | mimo jádro (nastavení drží server); jen ovládající; uloží se hned (kap. 7) |
 
 Všechny povely kromě zadání PINu smí poslat jen **ovládající** relace (kap. 8a). Kontrolu dělá server; sledující LiveView povely vůbec nenabízí, a i kdyby je prohlížeč poslal, zahodí se.
 
@@ -245,7 +245,7 @@ Phoenix na Pi 3 obslouží desítky klientů; náš provoz (1–3 klienti, 1 akt
 | Soubor | Obsah | Kdy |
 |---|---|---|
 | `/data/arclock/presets.etf` | vlastní předvolby, aktivní id (q, e, f) | při změně předvoleb |
-| `/data/arclock/settings.etf` | délka tónu a mezery, hash PINu, verze PINu | při změně v Nastavení; při startu se načte, při chybě platí výchozí hodnoty (600 / 400 ms, PIN 5678) |
+| `/data/arclock/settings.etf` | délka tónu a mezery, hash PINu, verze PINu, volba Wi-Fi (`:auto` / `:builtin`) | při změně v Nastavení; při startu se načte, při chybě platí výchozí hodnoty (600 / 400 ms, PIN 5678) |
 | `/data/arclock/position.etf` | `qual`, `elim`, `fin`, příznak „závod rozběhnutý“, při běžícím odpočtu informace, *co* běželo (owner, sada) | při každé změně pozice a při startu/konci odpočtu – **ne při každém tiku** |
 
 Formát: `:erlang.term_to_binary` + verze schématu + CRC32. Při chybě CRC nebo neznámé verzi se použijí výchozí hodnoty (vestavěné předvolby).
@@ -268,7 +268,7 @@ Vypínání: jako dosud vytažením ze zásuvky – žádný povel „vypnout“
 
 ## 8. Síť
 
-* **Wi-Fi přístupový bod** přes `VintageNet` + `VintageNetWiFi` (režim AP), SSID **ArcheryClock**, WPA2, adresa **192.168.4.1/24**, vestavěný DHCP server.
+* **Wi-Fi přístupový bod** přes `VintageNet` + `VintageNetWiFi` (režim AP), SSID **ArcheryClock**, WPA2, adresa **192.168.4.1/24**, vestavěný DHCP server. Vysílá USB adaptér, a když chybí, vestavěná Wi-Fi (kap. 8.3).
 * **Port 80** – adresa v prohlížeči jen `192.168.4.1` (v2 vyžadovala `:4000`).
 * **DNS**: všechny dotazy směřují na 192.168.4.1, takže funguje i jméno `http://casomira` (a telefony nehlásí „síť bez internetu“ tak agresivně). Detekci captive portálu (Android/iOS) obsloužit odpovědí, která síť označí jako bez internetu bez vyskakovacího okna – ověřit na zařízeních.
 * Heslo Wi-Fi lze změnit v Nastavení (ukládá se do `/data`, VintageNet ho persistuje sám).
@@ -278,12 +278,12 @@ Vypínání: jako dosud vytažením ze zásuvky – žádný povel „vypnout“
 
 | Řešení | Jak | Výhody | Nevýhody |
 |---|---|---|---|
-| **A. USB Wi-Fi s externí anténou** | USB adaptér s konektorem RP-SMA, anténa na **horní hraně skříně** (průchodka nebo krátký prodlužovací kabel); vestavěná Wi-Fi vypnutá | levné (stovky Kč), všesměrový dosah i za displej, anténa odnímatelná | ovladač čipu musí být v systému Nerves pro RPi 3 – **ověřit před nákupem** (jinak vlastní sestavení systému s ovladačem) |
+| **A. USB Wi-Fi s externí anténou** | USB adaptér s konektorem RP-SMA, anténa na **horní hraně skříně** (průchodka nebo krátký prodlužovací kabel); vestavěná Wi-Fi jako náhrada (kap. 8.3) | levné (stovky Kč), všesměrový dosah i za displej, anténa odnímatelná | ovladač čipu musí být v systému Nerves pro RPi 3 – **ověřit před nákupem** (jinak vlastní sestavení systému s ovladačem) |
 | **B. Ethernet + samostatný přístupový bod** | Pi připojené kabelem (port eth0, až 100 m) k malému AP / cestovnímu routeru v režimu AP; AP na skříni nebo u stolku rozhodčího | nejspolehlivější, žádné ovladače, AP lze umístit kamkoli (i ke stolku), venkovní AP odolá počasí | další krabička, napájení (12 V z našeho zdroje přes měnič nebo PoE), kabel na zemi |
 | **C. Nekovové okénko ve skříni** | Pi umístit k horní nebo boční stěně a kus plechu u antény nahradit plastem | skoro zdarma, beze změny softwaru | zlepší jen směr, kam okénko míří; za skříní slabší |
 | Mobil na střelecké čáře | současný provizorní stav | nic nestojí | rozhodčí není u ovladače |
 
-**Rozhodnuto: A** (6. 12. 2026) – odpovídá vašemu záměru a řeší i stání za displejem. Software s tím počítá: rozhraní pro přístupový bod (`wlan0` vestavěná / `wlan1` USB / `eth0` + externí AP) bude volba v konfiguraci firmwaru. Pokud bude stolek rozhodčího daleko (desítky metrů) nebo za překážkou, je **B** nejjistější. Výběr konkrétního USB adaptéru je v kap. 8.2.
+**Rozhodnuto: A** (6. 12. 2026) – odpovídá vašemu záměru a řeší i stání za displejem. Vestavěná Wi-Fi zůstává zapnutá jako náhrada: bez adaptéru nebo při jeho poruše vysílá ona (kap. 8.3). Pokud bude stolek rozhodčího daleko (desítky metrů) nebo za překážkou, je **B** nejjistější. Výběr konkrétního USB adaptéru je v kap. 8.2.
 
 ### 8.2 USB Wi-Fi adaptér
 
@@ -346,6 +346,44 @@ GL-AR300M16-Ext (~39 $, napájení 5 V / 2 A). Ve firmwaru se jen změní rozhra
 **Ověření po zprovoznění:** `VintageNet.info()` ukazuje rozhraní USB adaptéru
 (`wlan0`, pokud je vestavěná Wi-Fi v `config.txt` vypnutá, jinak `wlan1`) v režimu AP, telefon vidí síť ArcheryClock, dosah se změří v terénu (krok 6),
 včetně stání za displejem.
+
+### 8.3 Náhrada: vestavěná Wi-Fi, když USB adaptér chybí
+
+Schváleno 6. 12. 2026. Časomíra je použitelná i bez adaptéru (např. než se koupí)
+a výpadek adaptéru nebo kabelu k anténě neznamená konec ovládání.
+
+**Pravidla** (`Arclock.Net.ApChoice`, čisté funkce, testy na hostu):
+
+* Síť ArcheryClock vysílá vždy **jen jedno** rozhraní; obě mají stejné SSID,
+  heslo i adresu 192.168.4.1. Telefony se po přepnutí připojí samy a LiveView
+  obnoví spojení bez nového zadání PINu (token, kap. 8a).
+* Volba v **Nastavení → Wi-Fi časomíry**, ukládá se v `settings.etf`:
+  * **Automaticky** (výchozí): USB adaptér, když je připojený, jinak vestavěná Wi-Fi.
+  * **Jen vestavěná**: pro poškozenou anténu nebo adaptér, který je připojený, ale
+    nevysílá – to software nepozná. Kdyby vestavěná chyběla, použije se adaptér.
+* **Adaptér zmizí** (vytažený, uvolněný, porucha): přepne se **hned**, i během
+  odpočtu.
+* **Adaptér se znovu objeví**: když běží odpočet (i pozastavený), přepnutí
+  **počká na jeho konec**; Nastavení to ukazuje. Jinak se přepne hned.
+* **Změnu volby** udělal rozhodčí sám → platí hned, i během odpočtu.
+* Přepnutí přeruší spojení všech zařízení asi na 5–15 s. Odpočet, displej
+  a bzučák na Wi-Fi nezávisí a běží dál.
+
+**Provedení:**
+
+* `Arclock.Net.Wifi` (GenServer v `arclock_core`, start po `Race.Server`)
+  každé 2 s zjistí rozhraní přes ovladač (`Arclock.Net.Wifi.Driver`), sleduje
+  téma `"race"` (běží odpočet? změna volby `{:wifi_mode, m}`) a stav rozesílá
+  na téma `"wifi"`. Na hostu ovladač `Arclock.Net.Wifi.Sim`.
+* Na Pi ovladač `ArclockFirmware.WifiVintageNet`: rozhraní ze `/sys/class/net`
+  (jen ta s adresářem `wireless`); **USB adaptér se pozná podle sběrnice**
+  (`device/subsystem` → `usb`, vestavěná Wi-Fi Pi 3 je `sdio`), ne podle jména
+  `wlan0`/`wlan1`, jehož pořadí závisí na načtení ovladačů. AP se zapne
+  `VintageNet.configure(ifname, …, persist: false)`, vypne `VintageNet.deconfigure`;
+  nejdřív se vypne staré rozhraní, aby adresa nebyla na dvou místech.
+  Konfigurace se neukládá, po startu se vždy rozhoduje podle připojeného hardwaru.
+* V `config :vintage_net` proto Wi-Fi rozhraní nejsou; `config.txt` vestavěnou
+  Wi-Fi **nevypíná**.
 
 ## 8a. Přístup – PIN
 
@@ -432,7 +470,8 @@ test chybu našel a vypsal nejkratší posloupnost, která ji způsobí.
 
 * Test bzučáku (1×/2×/3×) a displeje (všechny znaky) – jako v prototypu.
 * Systém: verze firmwaru, adresa, SSID, počet připojených klientů, doba běhu.
-* Wi-Fi: změna hesla.
+* Bzučák: **vypnutí** pro zkoušení (např. doma). `Race.Server.set_buzzer_muted/1` → `HW.Buzzer.mute/2`; časování signálů běží dál, jen se nezapne výstup. Záměrně se **neukládá** – po restartu je bzučák vždy zapnutý, aby závod nezačal potichu. Dokud je vypnutý, ukazuje se na všech obrazovkách všech zařízení červená lišta s tlačítkem Zapnout (jen ovládající).
+* Wi-Fi: volba Automaticky / Jen vestavěná a stav (které rozhraní vysílá, zda je adaptér připojen, zda čeká přepnutí) – kap. 8.3. Změna hesla.
 * Bzučák: délka tónu a mezery (kap. 5.3), uložení na disk, výchozí hodnoty.
 * Přístup: změna PINu, přestat ovládat (kap. 8a).
 * Simulace restartu se v produkci **nezobrazuje** (jen v prototypu).
@@ -443,7 +482,7 @@ test chybu našel a vypsal nejkratší posloupnost, která ji způsobí.
 2. **`arclock_core`**: model předvoleb + vestavěné předvolby, `Race.Core` – kvalifikace, pak dostřel, přestávka, eliminace, finále; testy podle kap. 10.1.
 3. **`Race.Server`** s časováním (kap. 5) a simulovaným HW; ukládání (kap. 7).
 4. **`arclock_ui`**: převod HTML/CSS prototypu do HEEx komponent, napojení na PubSub; testy LiveView.
-5. **`arclock_firmware`**: Nerves rpi3, GPIO ovladače, `config.txt` (SPI vypnuté), VintageNet AP + DNS, port 80, výběr a zprovoznění USB Wi-Fi adaptéru s externí anténou, obnovení PINu z USB flash disku.
+5. **`arclock_firmware`**: Nerves rpi3, GPIO ovladače, `config.txt` (SPI vypnuté), VintageNet AP + DNS, port 80, USB Wi-Fi adaptér s externí anténou (vlastní systém Nerves, kap. 8.2; výběr rozhraní s náhradou je hotový, kap. 8.3), obnovení PINu z USB flash disku.
 6. **Oživení na Pi**: test displeje a bzučáku, měření časování, test výpadku napájení, dosah Wi-Fi v terénu.
 7. **Zkušební provoz** na tréninku, pak závod. SD karta s v2 zůstává jako záloha.
 
@@ -452,7 +491,7 @@ test chybu našel a vypsal nejkratší posloupnost, která ji způsobí.
 1. **Délka pípnutí** se nastavuje v Nastavení, ukládá na disk a platí hned. Výchozí hodnoty a hodnoty při poškozeném souboru: tón 600 ms, mezera 400 ms.
 2. **PIN pro ovládání** (výchozí 5678, měnitelný v Nastavení). Bez PINu jen sledování.
 3. **Inicializace řadičů** (kód `8` + 2 s) se zachová – není jisté, zda ji vyžaduje firmware řadičů; navíc slouží jako kontrola všech segmentů.
-4. **Dosah Wi-Fi:** USB Wi-Fi adaptér s externí odnímatelnou anténou na horní hraně skříně (kap. 8.1, varianta A); vestavěná Wi-Fi vypnutá.
+4. **Dosah Wi-Fi:** USB Wi-Fi adaptér s externí odnímatelnou anténou na horní hraně skříně (kap. 8.1, varianta A); vestavěná Wi-Fi jako náhrada, když adaptér chybí nebo selže, s volbou Jen vestavěná a návratem na adaptér až po skončení odpočtu (kap. 8.3).
 5. **Zapomenutý PIN** se obnoví na 5678 USB flash diskem se souborem `arclock-reset-pin` (kap. 8a).
 
 ## 14. Otevřené otázky

@@ -290,3 +290,7 @@ input[type=text] { font: inherit; width: 100%; padding: 10px; border: 1.5px soli
 .sound { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
 .sound input { width: 26px; height: 26px; }
 button { -webkit-tap-highlight-color: transparent; }
+
+/* Upozornění na vypnutý bzučák (nahoře v obsahu na každé obrazovce) */
+.muted-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 8px 12px; border-radius: 8px; background: #b3261e; color: #fff; }
+.muted-bar .btn { min-height: 36px; padding: 6px 12px; border-color: #fff; }

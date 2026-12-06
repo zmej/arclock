@@ -833,6 +833,15 @@ defmodule ArclockWeb.Screens do
     ~H"""
     <h1>Nastavení a servis</h1>
     <h2>Bzučák</h2>
+    <div class="seg" id="buz-mute">
+      <button class={!@buzzer_muted && "on"} phx-click="buzmute" phx-value-v="0">🔊 Zapnutý</button>
+      <button class={@buzzer_muted && "on"} phx-click="buzmute" phx-value-v="1">🔇 Vypnutý</button>
+    </div>
+    <p class="note">
+      Vypnutí je jen pro zkoušení (např. doma). Neukládá se – po restartu časomíry
+      je bzučák vždy zapnutý. Displej i odpočet běží normálně; pípání lze
+      poslouchat v prohlížeči (zaškrtávátko níže).
+    </p>
     <.stepper
       label="Délka tónu"
       hint="ms"
@@ -903,6 +912,8 @@ defmodule ArclockWeb.Screens do
       <button class="btn grow" phx-click="pinlogout">🔒 Přestat ovládat (jen sledovat)</button>
     </div>
 
+    <.wifi wifi={@wifi} />
+
     <h2>Systém</h2>
     <div class="card">
       <div class="kv">
@@ -912,6 +923,48 @@ defmodule ArclockWeb.Screens do
         <span>Připojeno</span><span>{@clients.op} ovládá, {@clients.viewers} sleduje</span>
       </div>
     </div>
+    """
+  end
+
+  attr :wifi, :map, required: true
+
+  defp wifi(assigns) do
+    w = assigns.wifi
+
+    active =
+      cond do
+        w.active == nil -> "nevysílá – není žádné Wi-Fi rozhraní"
+        w.active_usb -> "USB adaptér s anténou (#{w.active})"
+        true -> "vestavěná Wi-Fi Raspberry Pi (#{w.active})"
+      end
+
+    assigns = assign(assigns, w: w, active: active)
+
+    ~H"""
+    <h2>Wi-Fi časomíry</h2>
+    <div class="seg" id="wifi-mode">
+      <button class={@w.mode == :auto && "on"} phx-click="wifimode" phx-value-v="auto">
+        Automaticky
+      </button>
+      <button class={@w.mode == :builtin && "on"} phx-click="wifimode" phx-value-v="builtin">
+        Jen vestavěná
+      </button>
+    </div>
+    <div class="card">
+      <div class="kv">
+        <span>Vysílá</span><span id="wifi-active">{@active}</span>
+        <span>USB adaptér</span><span>{if @w.usb_present, do: "připojen", else: "nepřipojen"}</span>
+      </div>
+    </div>
+    <p :if={@w.pending} class="note" id="wifi-pending">
+      <b>USB adaptér je připojen – časomíra na něj přepne po skončení odpočtu.</b>
+    </p>
+    <p class="note">
+      <b>Automaticky:</b> vysílá USB adaptér s anténou, a když chybí nebo se vytáhne,
+      vestavěná Wi-Fi. <b>Jen vestavěná:</b> pro případ poškozené antény nebo
+      adaptéru, který je připojený, ale nefunguje. Přepnutí přeruší spojení všech
+      zařízení asi na 5–15 s; odpočet a displej běží dál.
+    </p>
     """
   end
 

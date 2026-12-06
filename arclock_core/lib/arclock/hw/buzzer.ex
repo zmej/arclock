@@ -2,7 +2,8 @@ defmodule Arclock.HW.Buzzer do
   @moduledoc """
   Přehrávač pípání. Neblokující (časovače místo `Process.sleep`), nový signál
   přeruší právě hrající. Délka tónu a mezery se nastavuje `configure/2`
-  (z Nastavení, výchozí 600 / 400 ms).
+  (z Nastavení, výchozí 600 / 400 ms). `mute/2` bzučák ztiší (testování doma);
+  časování signálů běží dál, jen se nezapne výstup.
   """
   use GenServer
 
@@ -15,6 +16,9 @@ defmodule Arclock.HW.Buzzer do
     do: GenServer.cast(server, {:play, n})
 
   def stop(server \\ __MODULE__), do: play(server, 0)
+
+  def mute(server \\ __MODULE__, muted) when is_boolean(muted),
+    do: GenServer.cast(server, {:mute, muted})
 
   def configure(server \\ __MODULE__, tone_ms, gap_ms),
     do: GenServer.cast(server, {:configure, tone_ms, gap_ms})
@@ -30,11 +34,24 @@ defmodule Arclock.HW.Buzzer do
 
     {:ok, drv} = driver.init(Keyword.get(opts, :driver_opts, []))
     drv = driver.set(drv, false)
-    {:ok, %{driver: driver, drv: drv, on: false, tone: 600, gap: 400, left: 0, gen: 0}}
+
+    {:ok,
+     %{
+       driver: driver,
+       drv: drv,
+       on: false,
+       out: false,
+       muted: false,
+       tone: 600,
+       gap: 400,
+       left: 0,
+       gen: 0
+     }}
   end
 
   @impl true
   def handle_cast({:configure, tone, gap}, st), do: {:noreply, %{st | tone: tone, gap: gap}}
+  def handle_cast({:mute, muted}, st), do: {:noreply, output(%{st | muted: muted})}
 
   def handle_cast({:play, n}, st) do
     # Nová generace zneplatní časovače předchozího signálu.
@@ -60,5 +77,11 @@ defmodule Arclock.HW.Buzzer do
   end
 
   defp set(%{on: on} = st, on), do: st
-  defp set(st, on), do: %{st | on: on, drv: st.driver.set(st.drv, on)}
+  defp set(st, on), do: output(%{st | on: on})
+
+  # Výstup na ovladač: zní jen tón, který není ztlumený.
+  defp output(st) do
+    out = st.on and not st.muted
+    if out == st.out, do: st, else: %{st | out: out, drv: st.driver.set(st.drv, out)}
+  end
 end

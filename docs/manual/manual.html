@@ -123,7 +123,7 @@
       <li><b>malé zrcadlo displeje</b> – je vidět na každé obrazovce, i v Předvolbách,</li>
       <li><b>název načtené předvolby</b> (při práci v Eliminaci a Finále název jejich předvolby),</li>
       <li><b>stav</b>: <i>Klid</i>, nebo co právě běží (např. <i>Běží: Kvalifikace · sada 7 · řada CD</i>),</li>
-      <li><b>● spojeno</b> – spojení s časomírou,</li>
+      <li><b>● spojeno</b> – spojení s časomírou; při výpadku červeně <b>● spojení přerušeno</b> (stránka se připojí sama),</li>
       <li><b>štítek role</b>: <span class="k" style="background:#fff3c4;border-color:#8a6d00">🔒 Sledování</span> nebo <span class="k" style="background:#e6f4e7;border-color:#2e7d32">🔓 Ovládání</span>.</li>
     </ul>
     <h3>Navigace</h3>
@@ -365,23 +365,30 @@
     <p>Nastavení vidí jen ovládající zařízení. Všechny změny platí <b>okamžitě</b>, uloží se do časomíry a načtou se při každém zapnutí.</p>
     <h3>Bzučák</h3>
     <ul>
+      <li><span class="k">🔇 Vypnutý</span> – ztiší bzučák při zkoušení doma; svítí pak červená lišta. Po restartu je bzučák vždy zapnutý.</li>
       <li><b>Délka tónu</b> a <b>Mezera mezi pípnutími</b> v milisekundách (−/+ po 50 ms, 100–2000 ms).</li>
       <li>Tlačítka <span class="k">1×</span> <span class="k">2×</span> <span class="k">3×</span> přehrají signál s aktuálním nastavením – vyzkoušejte si, co se vám nejvíc líbí.</li>
+      <li><b>Pípání přehrávat i v tomto zařízení</b> – signály zazní i z telefonu či notebooku (platí jen pro toto zařízení).</li>
       <li><span class="k">Výchozí hodnoty</span> vrátí tón 600 ms a mezeru 400 ms. Tyto hodnoty platí i tehdy, kdyby se soubor s nastavením poškodil.</li>
     </ul>
     <h3>Test displeje</h3>
-    <p><i>Projít všechny znaky</i> postupně rozsvítí všechny segmenty a znaky (888, 0–9, A–D, ---, prázdno). Před závodem tak ověříte, že žádný segment nechybí.</p>
+    <p><i>Projít všechny znaky</i> postupně rozsvítí všechny segmenty a znaky (888, 0–9, A–D, ---, prázdno). Před závodem tak ověříte, že žádný segment nechybí; bzučák vyzkoušejte s někým u terčů.</p>
     <h3>Přístup – PIN</h3>
     <ul>
       <li>Zadejte <b>nový PIN</b> (4–8 číslic) dvakrát a stiskněte <span class="k p">Uložit nový PIN</span>. Ostatní ovládající zařízení se přepnou na sledování a musí zadat nový PIN; vaše zařízení ovládá dál.</li>
       <li><span class="k">🔒 Přestat ovládat (jen sledovat)</span> – např. když půjčujete telefon.</li>
+      <li><b>Zapomenutý PIN:</b> USB flash disk s prázdným souborem <b>arclock-reset-pin</b> vložte do časomíry a zapněte ji – PIN bude 5678, ostatní zůstane.</li>
+    </ul>
+    <h3>Wi-Fi časomíry</h3>
+    <ul>
+      <li>Síť vysílá <b>USB adaptér s anténou</b>; když chybí nebo se uvolní, do pár sekund <b>vestavěná Wi-Fi</b> (menší dosah). Připojíte-li adaptér během odpočtu, přepne se až po jeho konci.</li>
+      <li><span class="k">Automaticky</span> (výchozí) nebo <span class="k">Jen vestavěná</span> – pro poškozenou anténu či adaptér, který zůstal připojený.</li>
+      <li>Přepnutí přeruší spojení asi na 5–15 s; telefony se připojí samy a odpočet běží dál.</li>
     </ul>
     <h3>Systém</h3>
     <p>Verze, adresa pro připojení, název Wi-Fi a počet připojených zařízení (kolik ovládá a kolik sleduje). <b>Simulovat restart Pi</b> je jen v prototypu.</p>
   </div>
 </div>
-<div class="tip">Doporučení: před každým závodem otestujte bzučák i displej – nejlépe s někým u terčů, kdo potvrdí, že signál je slyšet.</div>
-<div class="warn"><b>Zapomenutý PIN:</b> vložte do časomíry USB flash disk s prázdným souborem <b>arclock-reset-pin</b> a časomíru zapněte – PIN se nastaví zpět na 5678, předvolby i ostatní nastavení zůstanou.</div>
 
 <h1>13. Mobil, tablet a notebook</h1>
 <p>Funkce jsou na všech zařízeních stejné; liší se rozložení a velikost ovládacích prvků. Rozložení se volí samo podle šířky okna prohlížeče.</p>
@@ -449,6 +456,7 @@
   <tr><td>Potřebuji jiné časy (para, jiný počet sad)</td><td>Předvolby: <b>Duplikovat</b> vestavěnou předvolbu, upravit, uložit, <b>Načíst</b>.</td></tr>
   <tr><td>Nevidím žádná ovládací tlačítka</td><td>Zařízení je jen sledující (štítek <b>🔒 Sledování</b>). Klepněte na <b>Ovládat – zadat PIN</b>.</td></tr>
   <tr><td>Zapomněl jsem PIN</td><td>USB flash disk se souborem <b>arclock-reset-pin</b>, zapnout časomíru → PIN 5678 (kapitola 12).</td></tr>
+  <tr><td>Telefon nevidí síť ArcheryClock nebo signál je slabý</td><td>Vytáhněte USB adaptér – do pár sekund vysílá vestavěná Wi-Fi (kapitola 12). Nebo Nastavení → Wi-Fi časomíry → <b>Jen vestavěná</b>.</td></tr>
   <tr><td>Chci jiný zvuk bzučáku</td><td>Nastavení → Bzučák: délka tónu a mezera, vyzkoušet tlačítky 1× / 2× / 3×.</td></tr>
   <tr><td>Chybí tlačítko Upravit nebo Smazat</td><td>Jde o vestavěnou (zámek) nebo právě načtenou předvolbu – takové nelze upravit/smazat.</td></tr>
 </table>

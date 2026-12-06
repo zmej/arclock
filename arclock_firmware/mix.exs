@@ -10,6 +10,7 @@ defmodule ArclockFirmware.MixProject do
       app: @app,
       version: @version,
       elixir: "~> 1.20",
+      elixirc_paths: elixirc_paths(Mix.target()),
       archives: [nerves_bootstrap: "~> 1.17"],
       listeners: listeners(Mix.target(), Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -17,6 +18,10 @@ defmodule ArclockFirmware.MixProject do
       releases: [{@app, release()}]
     ]
   end
+
+  # lib_target/ používá VintageNet, který je jen v sestavení pro Pi.
+  defp elixirc_paths(:host), do: ["lib"]
+  defp elixirc_paths(_target), do: ["lib", "lib_target"]
 
   # Run "mix help compile.app" to learn about applications.
   def application do

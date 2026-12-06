@@ -33,6 +33,7 @@ defmodule ArclockWeb.ClockLive do
       Server.subscribe()
       Arclock.HW.Display.subscribe()
       Phoenix.PubSub.subscribe(Arclock.PubSub, @clients_topic)
+      Arclock.Net.Wifi.subscribe()
     end
 
     settings = Server.settings()
@@ -48,6 +49,8 @@ defmodule ArclockWeb.ClockLive do
         beep: nil,
         beep_ref: nil,
         beep_cfg: {settings.tone_ms, settings.gap_ms},
+        wifi: Arclock.Net.Wifi.status(),
+        buzzer_muted: Server.buzzer_muted?(),
         pos_open: false,
         el_pos_open: false,
         p_open: nil,
@@ -154,6 +157,14 @@ defmodule ArclockWeb.ClockLive do
     do: {:noreply, assign(socket, beep: nil)}
 
   def handle_info({:beep_off, _}, socket), do: {:noreply, socket}
+
+  def handle_info({:wifi, status}, socket), do: {:noreply, assign(socket, wifi: status)}
+
+  def handle_info({:buzzer_muted, muted}, socket),
+    do: {:noreply, assign(socket, buzzer_muted: muted)}
+
+  # Volbu zobrazuje stav z Arclock.Net.Wifi ({:wifi, status}), který přijde hned po ní.
+  def handle_info({:wifi_mode, _mode}, socket), do: {:noreply, socket}
 
   def handle_info({:beep_settings, tone, gap}, socket),
     do: {:noreply, assign(socket, beep_cfg: {tone, gap})}
@@ -372,6 +383,16 @@ defmodule ArclockWeb.ClockLive do
 
   defp ev("cfgdef", _, s), do: set_beep(s, 600, 400)
 
+  defp ev("buzmute", %{"v" => v}, s) do
+    Server.set_buzzer_muted(v == "1")
+    s
+  end
+
+  defp ev("wifimode", %{"v" => v}, s) when v in ["auto", "builtin"] do
+    Server.set_wifi_mode(String.to_existing_atom(v))
+    s
+  end
+
   defp ev("pinnew", %{"a" => a, "b" => b}, s),
     do: assign(s, pin_new: %{a: digits(a), b: digits(b)})
 
@@ -514,6 +535,10 @@ defmodule ArclockWeb.ClockLive do
       <div id="app" class={!@operator && "viewer"}>
         <Screens.status_bar {assigns} />
         <div id="main">
+          <div :if={@buzzer_muted} id="muted-bar" class="muted-bar">
+            <span>🔇 <b>Bzučák je vypnutý</b> – signály neznějí.</span>
+            <button :if={@operator} class="btn" phx-click="buzmute" phx-value-v="0">Zapnout</button>
+          </div>
           <%= case @screen do %>
             <% :zavod -> %>
               <Screens.zavod {assigns} />

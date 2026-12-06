@@ -36,4 +36,13 @@ defmodule Arclock.SettingsTest do
   after
     File.rm(Arclock.Persist.path("settings"))
   end
+
+  test "soubor ze starší verze bez volby Wi-Fi → wifi_mode :auto, ostatní zůstane" do
+    {:ok, s} = Settings.put_beep(Settings.default(), 700, 300)
+    old = s |> Map.from_struct() |> Map.delete(:wifi_mode) |> Map.put(:__struct__, Settings)
+    :ok = Arclock.Persist.write("settings", 1, old)
+    assert %{wifi_mode: :auto, tone_ms: 700} = Settings.load()
+  after
+    File.rm(Arclock.Persist.path("settings"))
+  end
 end

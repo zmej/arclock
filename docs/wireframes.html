@@ -162,6 +162,15 @@
   #modal .box { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; max-height: 90vh; overflow: auto; }
   #toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
   #toast.show { opacity: 1; }
+  /* stav spojení (na Pi: ztráta websocketu) */
+  #status .conn .lost { display: none; color: var(--danger); font-weight: 700; }
+  #app.offline #status .conn .ok { display: none; }
+  #app.offline #status .conn .lost { display: inline; }
+  /* vypnutý bzučák: lišta nahoře v obsahu každé obrazovky */
+  .muted-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 8px 12px; border-radius: 8px; background: var(--danger); color: #fff; }
+  .muted-bar .btn { min-height: 36px; padding: 6px 12px; border-color: #fff; }
+  .sound { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+  .sound input { width: 26px; height: 26px; }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px; align-items: start; }
 
   /* ---------- tablet a notebook: venku na slunci, vratký stolek → vše velké a kontrastní ---------- */
@@ -305,6 +314,7 @@
     <button data-sp="1">1×</button><button data-sp="5">5×</button><button data-sp="20">20×</button>
   </span>
   <span class="grp"><button id="snd">Zvuk: vyp</button></span>
+  <span class="grp">USB Wi-Fi adaptér: <button id="usb" class="on">zapojen</button></span>
   <span class="grp"><button id="rst">Smazat uložená data</button></span>
 </div>
 
@@ -381,16 +391,23 @@ const S = {
   fi: { starter: 0, set: 1 },
 };
 // Nastavení časomíry (na Pi soubor na disku); poškozený soubor → výchozí hodnoty.
-const SET_DEF = { pin: "5678", tone: 600, gap: 400 };
+const SET_DEF = { pin: "5678", tone: 600, gap: 400, wifi: "auto" };
 function loadSettings() {
   try {
     const v = JSON.parse(localStorage.getItem("ac3-set"));
-    if (v && /^\d{4,8}$/.test(v.pin) && v.tone >= 100 && v.tone <= 2000 && v.gap >= 100 && v.gap <= 2000) return v;
+    if (v && /^\d{4,8}$/.test(v.pin) && v.tone >= 100 && v.tone <= 2000 && v.gap >= 100 && v.gap <= 2000) return Object.assign({ wifi: "auto" }, v);
   } catch (e) { }
   return Object.assign({}, SET_DEF);
 }
 S.cfg = loadSettings();
 const saveSettings = () => localStorage.setItem("ac3-set", JSON.stringify(S.cfg));
+// Bzučák vypnutý (zkoušení doma) – záměrně se neukládá, po restartu je zapnutý.
+S.muted = false;
+// „Pípání přehrávat i v tomto zařízení“ – volba prohlížeče.
+S.devSound = localStorage.getItem("ac3-sound") === "1";
+// Wi-Fi: vysílá USB adaptér, když chybí, vestavěná (technický návrh kap. 8.3).
+// S.cfg.wifi = "auto" | "builtin" (ukládá se); usb = adaptér připojen (simulace v liště prototypu).
+S.wifi = { usb: true, active: null, pending: false };
 // Role tohoto zařízení: ovládání jen po zadání PINu (na Pi podepsaný token v relaci, neplatný po změně PINu).
 S.operator = localStorage.getItem("ac3-op") === S.cfg.pin;
 S.pinIn = { v: "", err: "", fails: 0, lockUntil: 0 };
@@ -552,7 +569,8 @@ function beep(n) {
   const dur = n * (S.cfg.tone + S.cfg.gap) / S.speed;
   S.beep = { n, t: Date.now(), dur };
   setTimeout(render, dur + 100);
-  if (!S.sound) return;
+  // „Zvuk“ v liště prototypu = bzučák časomíry (ztlumený nezní); zaškrtávátko = zvuk v zařízení.
+  if (!((S.sound && !S.muted) || S.devSound)) return;
   actx = actx || new AudioContext();
   const on = S.cfg.tone / 1000 / S.speed, off = S.cfg.gap / 1000 / S.speed;
   for (let i = 0; i < n; i++) {
@@ -806,11 +824,14 @@ function scrNastaveni() {
   const c = S.cfg, n = S.pinNew, pinOk = /^\d{4,8}$/.test(n.a) && n.a === n.b;
   return `<h1>Nastavení a servis</h1>
     <h2>Bzučák</h2>
+    <div class="seg"><button class="${S.muted ? "" : "on"}" data-act="buzmute" data-v="0">🔊 Zapnutý</button><button class="${S.muted ? "on" : ""}" data-act="buzmute" data-v="1">🔇 Vypnutý</button></div>
+    <p class="note">Vypnutí je jen pro zkoušení (např. doma). Neukládá se – po restartu časomíry je bzučák vždy zapnutý. Displej i odpočet běží normálně; pípání lze poslouchat v prohlížeči (zaškrtávátko níže).</p>
     ${stepper("Délka tónu", "ms", c.tone, "cfgstep", 50, c.tone > 100, c.tone < 2000, "tone")}
     ${stepper("Mezera mezi pípnutími", "ms", c.gap, "cfgstep", 50, c.gap > 100, c.gap < 2000, "gap")}
     <div class="row" style="margin-top:12px"><button class="btn grow" data-act="tbeep" data-v="1">1×</button><button class="btn grow" data-act="tbeep" data-v="2">2×</button><button class="btn grow" data-act="tbeep" data-v="3">3×</button></div>
     <div class="row" style="margin-top:12px"><button class="btn grow" data-act="cfgdef" ${c.tone === SET_DEF.tone && c.gap === SET_DEF.gap ? "disabled" : ""}>Výchozí hodnoty (${SET_DEF.tone} / ${SET_DEF.gap} ms)</button></div>
     <p class="note">Změna platí okamžitě a uloží se do časomíry.</p>
+    <label class="sound"><input type="checkbox" id="devsound" ${S.devSound ? "checked" : ""}> Pípání přehrávat i v tomto zařízení</label>
     <h2>Test displeje</h2><div class="mirror-wrap">${mirror(false)}</div><button class="btn full" data-act="tdisp">Projít všechny znaky</button>
     <h2>Přístup – PIN</h2>
     <div class="pinform"><label>Nový PIN<input id="pin1" class="numin pinin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(n.a)}"></label>
@@ -818,9 +839,19 @@ function scrNastaveni() {
     <div id="pinerr" class="err">${n.a || n.b ? (pinOk ? "" : "PIN musí mít 4–8 číslic a obě pole se musí shodovat.") : ""}</div>
     <div class="row"><button class="btn primary grow" id="pinsave" data-act="pinsave" ${pinOk ? "" : "disabled"}>Uložit nový PIN</button></div>
     <div class="row" style="margin-top:12px"><button class="btn grow" data-act="pinlogout">🔒 Přestat ovládat (jen sledovat)</button></div>
+    ${wifiSection()}
     <h2>Systém</h2><div class="card"><div class="kv"><span>Verze</span><span>gen3 0.1 (prototyp)</span><span>Adresa</span><span>http://192.168.4.1</span><span>Wi-Fi</span><span>ArcheryClock</span><span>Připojeno</span><span>1 ovládá, 2 sledují</span></div></div>
     <div class="row"><button class="btn grow danger" data-act="simrestart">Simulovat restart Pi</button></div>
     <p class="note">Simulace ukáže dialog, který se objeví po restartu uprostřed závodu.</p>`;
+}
+function wifiSection() {
+  const w = S.wifi;
+  const act = w.active === "usb" ? "USB adaptér s anténou (wlan1)" : "vestavěná Wi-Fi Raspberry Pi (wlan0)";
+  return `<h2>Wi-Fi časomíry</h2>
+    <div class="seg"><button class="${S.cfg.wifi === "auto" ? "on" : ""}" data-act="wifimode" data-v="auto">Automaticky</button><button class="${S.cfg.wifi === "builtin" ? "on" : ""}" data-act="wifimode" data-v="builtin">Jen vestavěná</button></div>
+    <div class="card"><div class="kv"><span>Vysílá</span><span>${act}</span><span>USB adaptér</span><span>${w.usb ? "připojen" : "nepřipojen"}</span></div></div>
+    ${w.pending ? `<p class="note"><b>USB adaptér je připojen – časomíra na něj přepne po skončení odpočtu.</b></p>` : ""}
+    <p class="note"><b>Automaticky:</b> vysílá USB adaptér s anténou, a když chybí nebo se vytáhne, vestavěná Wi-Fi. <b>Jen vestavěná:</b> pro případ poškozené antény nebo adaptéru, který je připojený, ale nefunguje. Přepnutí přeruší spojení všech zařízení asi na 5–15 s; odpočet a displej běží dál.</p>`;
 }
 function modalRestart() {
   const p = P();
@@ -833,13 +864,34 @@ function modalRestart() {
 /* =====================================================================
    Render
    ===================================================================== */
+function wifiTarget() {
+  if (S.cfg.wifi === "builtin") return "builtin";
+  return S.wifi.usb ? "usb" : "builtin";
+}
+// Adaptér zmizel nebo změnu volby udělal rozhodčí → hned; návrat na adaptér počká na konec odpočtu.
+function wifiEval(user) {
+  const w = S.wifi, t = wifiTarget();
+  if (w.active === t) { w.pending = false; return; }
+  const present = w.active === "builtin" || (w.active === "usb" && w.usb);
+  if (present && !user && S.run) { w.pending = true; return; }
+  const first = w.active === null;
+  w.active = t; w.pending = false;
+  if (!first) connDrop();
+}
+// Přepnutí Wi-Fi přeruší spojení všech zařízení asi na 5–15 s (v prototypu 3 s).
+function connDrop() {
+  const app = document.getElementById("app");
+  app.classList.add("offline");
+  clearTimeout(connDrop.h); connDrop.h = setTimeout(() => app.classList.remove("offline"), 3000);
+}
 function render() {
+  wifiEval(false);
   const r = S.run, inElim = (r ? r.owner === "elim" : S.screen === "eliminace") || (S.screen === "dostrel" && S.dost.from === "eliminace");
   const inFin = r ? r.owner === "fin" : S.screen === "finale";
   const p = inElim ? E() : inFin ? F() : P();
   let act = "Klid";
   if (r) act = { zavod: "Běží: " + posText(), dost: "Běží: dostřel", brk: "Běží: přestávka", elim: "Běží: " + (r && r.so ? "rozstřel" : elPosText()), fin: "Běží: finále" }[r.owner];
-  document.getElementById("status").innerHTML = `${mirror(false)}<div class="info"><div class="t">${esc(p.name)}</div><div class="s">${esc(act)}</div></div><div class="conn">● spojeno<button class="role ${S.operator ? "op" : ""}" data-act="${S.operator ? "go" : "pinopen"}" data-s="nastaveni">${S.operator ? "🔓 Ovládání" : "🔒 Sledování"}</button></div>`;
+  document.getElementById("status").innerHTML = `${mirror(false)}<div class="info"><div class="t">${esc(p.name)}</div><div class="s">${esc(act)}</div></div><div class="conn"><span class="ok">● spojeno</span><span class="lost">● spojení přerušeno</span><button class="role ${S.operator ? "op" : ""}" data-act="${S.operator ? "go" : "pinopen"}" data-s="nastaveni">${S.operator ? "🔓 Ovládání" : "🔒 Sledování"}</button></div>`;
   document.getElementById("app").classList.toggle("viewer", !S.operator);
   document.getElementById("nav").innerHTML = NAV.filter(([k]) => S.operator || VIEW_SCREENS.includes(k)).map(([k, ic, l]) => {
     const on = S.screen === k || (k === "predvolby" && S.screen === "editor");
@@ -851,7 +903,7 @@ function render() {
   if (!S.operator && !VIEW_SCREENS.includes(S.screen)) S.screen = r ? OWNER_SCREEN[r.owner] : "zavod";
   if (!S.operator && S.screen === "dostrel") S.screen = S.dost.from;
   if (!(typing && !r)) {
-    m.innerHTML = { zavod: scrZavod, dostrel: scrDostrel, prestavka: scrPrestavka, eliminace: scrEliminace, finale: scrFinale,
+    m.innerHTML = (S.muted ? `<div class="muted-bar"><span>🔇 <b>Bzučák je vypnutý</b> – signály neznějí.</span>${S.operator ? `<button class="btn" data-act="buzmute" data-v="0">Zapnout</button>` : ""}</div>` : "") + { zavod: scrZavod, dostrel: scrDostrel, prestavka: scrPrestavka, eliminace: scrEliminace, finale: scrFinale,
       predvolby: scrPredvolby, editor: scrEditor, nastaveni: scrNastaveni }[S.screen]() + (S.operator ? "" : viewerBar());
   }
   document.getElementById("modal").innerHTML = S.modal === "pin" ? modalPin() : S.modal === "restart" && S.operator ? modalRestart() : "";
@@ -972,6 +1024,8 @@ const ACT = {
     const seq = ["888", "000", "111", "222", "333", "444", "555", "666", "777", "999", "AAA", "BBB", "CCC", "DDD", "---", "   "];
     let i = 0; const step = () => { S.override = seq[i++] || null; render(); if (S.override) setTimeout(step, 400); }; step();
   },
+  buzmute: d => { S.muted = d.v === "1"; },
+  wifimode: d => { S.cfg.wifi = d.v; saveSettings(); wifiEval(true); },
   simrestart: () => { S.run = null; S.modal = "restart"; S.screen = "zavod"; },
   rsok: () => { S.modal = null; S.idle = "program"; },
   rsfresh: () => { if (!confirm("Začít závod od začátku?")) return; resetProgram(); S.modal = null; },
@@ -981,6 +1035,9 @@ document.addEventListener("click", ev => {
   if (!el || el.disabled) return;
   ACT[el.dataset.act](el.dataset);
   render();
+});
+document.addEventListener("change", ev => {
+  if (ev.target.id === "devsound") { S.devSound = ev.target.checked; localStorage.setItem("ac3-sound", S.devSound ? "1" : "0"); }
 });
 document.addEventListener("input", ev => {
   if (ev.target.id === "ename") S.edit.name = ev.target.value;
@@ -1019,7 +1076,13 @@ document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => {
   document.querySelectorAll("[data-sp]").forEach(x => x.classList.toggle("on", x === b));
 });
 document.getElementById("snd").onclick = e => { S.sound = !S.sound; e.target.textContent = "Zvuk: " + (S.sound ? "zap" : "vyp"); e.target.classList.toggle("on", S.sound); };
-document.getElementById("rst").onclick = () => { if (confirm("Smazat uložené předvolby prototypu?")) { localStorage.removeItem("ac3-wf"); localStorage.removeItem("ac3-set"); localStorage.removeItem("ac3-op"); location.reload(); } };
+// Simulace vytažení / zapojení USB Wi-Fi adaptéru.
+document.getElementById("usb").onclick = e => {
+  S.wifi.usb = !S.wifi.usb;
+  e.target.textContent = S.wifi.usb ? "zapojen" : "vytažen"; e.target.classList.toggle("on", S.wifi.usb);
+  render();
+};
+document.getElementById("rst").onclick = () => { if (confirm("Smazat uložené předvolby prototypu?")) { localStorage.removeItem("ac3-wf"); localStorage.removeItem("ac3-set"); localStorage.removeItem("ac3-op"); localStorage.removeItem("ac3-sound"); location.reload(); } };
 
 setWidth(window.innerWidth < 500 ? 0 : 390);
 document.querySelector('[data-sp="1"]').classList.add("on");

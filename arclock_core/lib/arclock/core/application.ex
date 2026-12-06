@@ -10,7 +10,9 @@ defmodule Arclock.Core.Application do
       {Phoenix.PubSub, name: Arclock.PubSub},
       Arclock.HW.Display,
       Arclock.HW.Buzzer,
-      Arclock.Race.Server
+      Arclock.Race.Server,
+      # Po Race.Server: při startu čte volbu Wi-Fi a stav odpočtu.
+      Arclock.Net.Wifi
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: Arclock.Core.Supervisor)

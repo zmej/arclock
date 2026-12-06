@@ -246,13 +246,15 @@ Délka sady = sekund na šíp × šípů v sadě (např. 30 × 6 = 180 s).
 - Displej ukazuje jen čas aktivní strany; mezi sadami je prázdný.
 
 ### Obrazovka 8 – Nastavení / servis
-- **Bzučák:** délka tónu a mezera mezi pípnutími v ms (−/+ po 50 ms, rozsah 100–2000 ms), tlačítka 1× / 2× / 3× pro poslech, **Výchozí hodnoty** (tón 600 ms, mezera 400 ms). Změna platí **okamžitě**, uloží se na disk časomíry a načte při startu. Je-li soubor nastavení poškozený, použijí se výchozí hodnoty.
+- **Bzučák:** přepínač **🔊 Zapnutý / 🔇 Vypnutý** pro zkoušení doma – neukládá se, po restartu je bzučák zapnutý; dokud je vypnutý, je nahoře na každé obrazovce červená lišta „Bzučák je vypnutý“ s tlačítkem **Zapnout**. Zaškrtávátko **Pípání přehrávat i v tomto zařízení** (volba prohlížeče, pamatuje si ji zařízení). Dále délka tónu a mezera mezi pípnutími v ms (−/+ po 50 ms, rozsah 100–2000 ms), tlačítka 1× / 2× / 3× pro poslech, **Výchozí hodnoty** (tón 600 ms, mezera 400 ms). Změna platí **okamžitě**, uloží se na disk časomíry a načte při startu. Je-li soubor nastavení poškozený, použijí se výchozí hodnoty.
 - **Test displeje:** projde všechny znaky.
 - **Přístup – PIN:** nový PIN (4–8 číslic) zadaný dvakrát → **Uložit nový PIN**; **Přestat ovládat (jen sledovat)**.
+- **Wi-Fi časomíry:** volba **Automaticky** (USB adaptér s anténou, když chybí, vestavěná Wi-Fi) / **Jen vestavěná**; stav: co vysílá, zda je adaptér připojen, případně „přepne po skončení odpočtu“.
 - **Systém:** verze, adresa, Wi-Fi, počet připojených (ovládá / sledují).
 
 ### Ovládání a sledování (PIN)
 - Kdo se připojí, je nejdřív **sledující**: vidí zrcadlo displeje, nadpis s pozicí, stav (Nástup / Střelba / POZASTAVENO) a ve finále karty stran. Ovládací prvky jsou skryté, navigace má jen Závod, Přestávka, Eliminace, Finále (Předvolby a Nastavení ne). Dole je panel **Jen sledování** s tlačítkem **🔓 Ovládat – zadat PIN**.
+- V horní liště je stav spojení: zelené **● spojeno**, při výpadku (např. přepnutí Wi-Fi) červené **● spojení přerušeno**; stránka se připojí sama.
 - V horní liště je štítek role: **🔒 Sledování** (žlutý; klepnutí otevře zadání PINu) nebo **🔓 Ovládání** (zelený; klepnutí otevře Nastavení).
 - **Zadání PINu:** okno s velkou číselnou klávesnicí 3 × 4 (1–9, ⌫, 0, OK), tečky ukazují počet číslic. Správný PIN → zařízení může ovládat. Špatný PIN → „Nesprávný PIN“; po **5 chybách** se zadávání na **30 s** zablokuje. **Zrušit – jen sledovat** okno zavře.
 - **Výchozí PIN 5678**, měnitelný v Nastavení. Po změně PINu musí ostatní ovládající zařízení zadat nový PIN; zařízení, které PIN změnilo, ovládá dál.

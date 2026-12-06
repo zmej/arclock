@@ -78,41 +78,26 @@ config :arclock_ui, ArclockWeb.Endpoint,
     System.get_env("SECRET_KEY_BASE") || Base.encode64(:crypto.strong_rand_bytes(48))
 
 # TODO (krok 5): vlastní config.txt pro nerves_system_rpi3 – systém má
-# `dtparam=spi=on`, potřebujeme `dtparam=spi=off` (GPIO 9/10/11) a
-# `dtoverlay=disable-wifi` (vestavěná Wi-Fi vypnutá, AP na USB adaptéru
-# s externí anténou). Řeší se kopií fwup.conf ze systému a
+# `dtparam=spi=on`, potřebujeme `dtparam=spi=off` (GPIO 9/10/11). Vestavěná
+# Wi-Fi zůstává zapnutá jako náhrada za USB adaptér (kap. 8.3). Řeší se kopií
+# fwup.conf ze systému a
 #   config :nerves, :firmware, fwup_conf: "config/rpi3/fwup.conf"
 
 # Síť: Wi-Fi přístupový bod ArcheryClock, 192.168.4.1/24, DHCP a DNS
 # (všechna jména → 192.168.4.1, takže funguje http://casomira).
-# Výchozí heslo „whiteblinkingdot“; změna v Nastavení přibude v kroku 5.
-#
-# Rozhraní přístupového bodu: "wlan0" (USB adaptér při vypnuté vestavěné
-# Wi-Fi), "wlan1" (USB adaptér vedle vestavěné).
-ap_ifname = "wlan0"
+# Rozhraní (USB adaptér, jinak vestavěná Wi-Fi) vybírá za běhu Arclock.Net.Wifi
+# s ovladačem ArclockFirmware.WifiVintageNet, proto tu Wi-Fi rozhraní nejsou.
+config :arclock_firmware,
+  wifi_ssid: "ArcheryClock",
+  wifi_psk: System.get_env("ARCLOCK_WIFI_PSK", "whiteblinkingdot")
+
+config :arclock_core, wifi_driver: ArclockFirmware.WifiVintageNet
 
 config :vintage_net,
   regulatory_domain: "CZ",
   config: [
     {"usb0", %{type: VintageNetDirect}},
-    {"eth0", %{type: VintageNetEthernet, ipv4: %{method: :dhcp}}},
-    {ap_ifname,
-     %{
-       type: VintageNetWiFi,
-       vintage_net_wifi: %{
-         networks: [
-           %{
-             mode: :ap,
-             ssid: "ArcheryClock",
-             key_mgmt: :wpa_psk,
-             psk: System.get_env("ARCLOCK_WIFI_PSK", "whiteblinkingdot")
-           }
-         ]
-       },
-       ipv4: %{method: :static, address: "192.168.4.1", prefix_length: 24},
-       dhcpd: %{start: "192.168.4.10", end: "192.168.4.250"},
-       dnsd: %{records: [{"casomira", "192.168.4.1"}]}
-     }}
+    {"eth0", %{type: VintageNetEthernet, ipv4: %{method: :dhcp}}}
   ]
 
 config :mdns_lite,

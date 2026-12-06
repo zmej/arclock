@@ -6,7 +6,8 @@ Tento dokument popisuje, jak se z projektu vyrobí firmware pro Raspberry Pi, ja
 zapíše na SD kartu, jak se časomíra aktualizuje, zálohuje a opravuje.
 
 > Části označené **(krok 5)** se dokončí při oživení na Pi: vlastní `config.txt`
-> (vypnuté SPI a vestavěná Wi-Fi), USB Wi-Fi adaptér, obnovení PINu z USB disku.
+> (vypnuté SPI), ovladač USB Wi-Fi adaptéru, obnovení PINu z USB disku. Bez adaptéru
+> vysílá vestavěná Wi-Fi (`technicky_navrh.md`, kap. 8.3).
 
 ## 1. Co je firmware
 
@@ -216,6 +217,7 @@ větší úpravě předvoleb.
 | Varování o nesouladu verze Erlang/OTP | verze v `.tool-versions` neodpovídá systému Nerves; po aktualizaci `nerves_system_rpi3` ověřit jeho verzi OTP v CHANGELOG systému |
 | `mix upload`: odmítnuto, firmware není potvrzený | předchozí aktualizace ještě nedoběhla nebo se nepotvrdila; restart Pi, případně `Nerves.Runtime.revert()` |
 | `mix upload`: *host key verification failed* | po nové instalaci má Pi nový klíč hostitele; smazat záznam: `ssh-keygen -R 192.168.4.1` |
-| Telefon nevidí síť ArcheryClock | Pi ještě startuje (15 s); zkontrolovat USB Wi-Fi adaptér a anténu **(krok 5)** |
+| Telefon nevidí síť ArcheryClock | Pi ještě startuje (15 s). S adaptérem: vytáhnout ho z USB – do pár sekund začne vysílat vestavěná Wi-Fi; pak zkontrolovat adaptér a anténu |
+| Slabý signál, i když je adaptér připojený | poškozená anténa nebo kabel: Nastavení → Wi-Fi časomíry → **Jen vestavěná**, nebo adaptér vytáhnout. V konzoli: `Arclock.Net.Wifi.status()` |
 | Stránka se neotevře | adresa `http://` (ne `https://`); zkusit `http://192.168.4.1` |
 | Displej po startu ukazuje `---` | rozběhnutý závod před vypnutím – dialog „Závod byl přerušen“ v prohlížeči |

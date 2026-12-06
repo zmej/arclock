@@ -30,6 +30,18 @@ defmodule Arclock.Race.Server do
   @doc "Délka tónu a mezery bzučáku (100–2000 ms po 50). Platí hned a uloží se."
   def set_beep(tone_ms, gap_ms), do: GenServer.call(__MODULE__, {:set_beep, tone_ms, gap_ms})
 
+  @doc "Volba Wi-Fi (`:auto` / `:builtin`). Uloží se a rozešle jako `{:wifi_mode, mode}`."
+  def set_wifi_mode(mode), do: GenServer.call(__MODULE__, {:set_wifi_mode, mode})
+
+  @doc """
+  Ztlumí / zapne bzučák. Záměrně se **neukládá**: po restartu je bzučák vždy
+  zapnutý, aby závod nezačal potichu. Rozešle `{:buzzer_muted, bool}`.
+  """
+  def set_buzzer_muted(muted) when is_boolean(muted),
+    do: GenServer.call(__MODULE__, {:set_buzzer_muted, muted})
+
+  def buzzer_muted?, do: GenServer.call(__MODULE__, :buzzer_muted)
+
   def view_state, do: GenServer.call(__MODULE__, :view_state)
 
   def settings, do: GenServer.call(__MODULE__, :settings)
@@ -82,7 +94,18 @@ defmodule Arclock.Race.Server do
     Buzzer.configure(settings.tone_ms, settings.gap_ms)
     core = Core.restore(load(:presets), load(:position))
     {core, effects} = Core.boot(core)
-    st = %{core: core, settings: settings, epoch: 0, pin_fails: 0, pin_lock_until: nil}
+    # Bzučák po startu vždy zapnutý (ztlumení se neukládá).
+    Buzzer.mute(false)
+
+    st = %{
+      core: core,
+      settings: settings,
+      epoch: 0,
+      pin_fails: 0,
+      pin_lock_until: nil,
+      buzzer_muted: false
+    }
+
     {st, _reply} = run_effects(st, effects)
     {:ok, st}
   end
@@ -123,6 +146,21 @@ defmodule Arclock.Race.Server do
         {:reply, err, st}
     end
   end
+
+  def handle_call({:set_wifi_mode, mode}, _from, st) do
+    case Settings.put_wifi_mode(st.settings, mode) do
+      {:ok, settings} -> {:reply, :ok, store_settings(st, settings, :wifi)}
+      err -> {:reply, err, st}
+    end
+  end
+
+  def handle_call({:set_buzzer_muted, muted}, _from, st) do
+    Buzzer.mute(muted)
+    Phoenix.PubSub.broadcast(Arclock.PubSub, @topic, {:buzzer_muted, muted})
+    {:reply, :ok, %{st | buzzer_muted: muted}}
+  end
+
+  def handle_call(:buzzer_muted, _from, st), do: {:reply, st.buzzer_muted, st}
 
   def handle_call(:view_state, _from, st), do: {:reply, Core.view_state(st.core), st}
   def handle_call(:settings, _from, st), do: {:reply, st.settings, st}
@@ -182,6 +220,7 @@ defmodule Arclock.Race.Server do
       case what do
         :pin -> {:pin_version, settings.pin_version}
         :beep -> {:beep_settings, settings.tone_ms, settings.gap_ms}
+        :wifi -> {:wifi_mode, settings.wifi_mode}
       end
 
     Phoenix.PubSub.broadcast(Arclock.PubSub, @topic, msg)

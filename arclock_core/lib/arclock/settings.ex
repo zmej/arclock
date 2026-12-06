@@ -1,6 +1,7 @@
 defmodule Arclock.Settings do
   @moduledoc """
-  Nastavení: délka tónu a mezery bzučáku a PIN pro ovládání.
+  Nastavení: délka tónu a mezery bzučáku, PIN pro ovládání a volba Wi-Fi
+  (`wifi_mode`: `:auto` = USB adaptér, jinak vestavěná; `:builtin` = jen vestavěná).
 
   PIN se ukládá jen jako PBKDF2 hash se solí. `pin_version` se zvýší při každé
   změně PINu – relace ovládajících s jinou verzí ztratí oprávnění (kap. 8a).
@@ -14,7 +15,14 @@ defmodule Arclock.Settings do
   @beep_range 100..2000//50
   @iterations 20_000
 
-  defstruct tone_ms: 600, gap_ms: 400, pin_salt: nil, pin_hash: nil, pin_version: 1
+  @wifi_modes [:auto, :builtin]
+
+  defstruct tone_ms: 600,
+            gap_ms: 400,
+            pin_salt: nil,
+            pin_hash: nil,
+            pin_version: 1,
+            wifi_mode: :auto
 
   @type t :: %__MODULE__{}
 
@@ -28,8 +36,12 @@ defmodule Arclock.Settings do
   @doc "Načte nastavení z disku, při chybě výchozí."
   def load do
     case Arclock.Persist.read(@file_name, @schema) do
-      {:ok, %__MODULE__{} = s} -> if valid?(s), do: s, else: default()
-      _ -> default()
+      # struct/2 doplní pole přidaná v novější verzi (soubor ze starší verze).
+      {:ok, %__MODULE__{} = s} ->
+        s |> Map.from_struct() |> then(&struct(__MODULE__, &1)) |> checked()
+
+      _ ->
+        default()
     end
   end
 
@@ -43,6 +55,10 @@ defmodule Arclock.Settings do
   end
 
   def beep_range, do: @beep_range
+
+  @doc "Volba Wi-Fi: `:auto` nebo `:builtin`."
+  def put_wifi_mode(s, mode) when mode in @wifi_modes, do: {:ok, %{s | wifi_mode: mode}}
+  def put_wifi_mode(_s, _mode), do: {:error, :wifi_mode}
 
   @doc "Nastaví nový PIN (4–8 číslic) a zvýší `pin_version`."
   def put_pin(s, pin) do
@@ -85,8 +101,11 @@ defmodule Arclock.Settings do
 
   defp hash(pin, salt), do: :crypto.pbkdf2_hmac(:sha256, pin, salt, @iterations, 32)
 
+  defp checked(s), do: if(valid?(s), do: s, else: default())
+
   defp valid?(s) do
-    s.tone_ms in @beep_range and s.gap_ms in @beep_range and is_binary(s.pin_salt) and
+    s.wifi_mode in @wifi_modes and s.tone_ms in @beep_range and s.gap_ms in @beep_range and
+      is_binary(s.pin_salt) and
       is_binary(s.pin_hash) and is_integer(s.pin_version)
   end
 end

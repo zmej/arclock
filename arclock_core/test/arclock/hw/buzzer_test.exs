@@ -37,4 +37,17 @@ defmodule Arclock.HW.BuzzerTest do
     events = collect() |> Enum.map(&elem(&1, 0))
     assert events == [false, true, false]
   end
+
+  test "ztlumený bzučák nezní; ztlumení uprostřed tónu ho hned vypne", %{b: b} do
+    Buzzer.mute(b, true)
+    Buzzer.play(b, 2)
+    assert collect() == []
+
+    Buzzer.mute(b, false)
+    Buzzer.configure(b, 200, 20)
+    Buzzer.play(b, 1)
+    assert_receive {:buzzer, true, _}
+    Buzzer.mute(b, true)
+    assert_receive {:buzzer, false, _}, 50
+  end
 end

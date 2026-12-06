@@ -186,4 +186,43 @@ defmodule ArclockWeb.ClockLiveTest do
     render_click(view, "cfgdef")
     assert Server.settings().tone_ms == 600
   end
+
+  test "Wi-Fi: stav a volba jen vestavěná", %{conn: conn} do
+    Application.put_env(:arclock_core, :wifi_sim_ifaces, [
+      %{ifname: "wlan0", usb: false},
+      %{ifname: "wlan1", usb: true}
+    ])
+
+    Arclock.Net.Wifi.poll()
+    view = operator(conn)
+    html = click(view, "go", %{"s" => "nastaveni"})
+    assert html =~ "USB adaptér s anténou (wlan1)"
+
+    render_click(view, "wifimode", %{"v" => "builtin"})
+    Arclock.Net.Wifi.poll()
+    assert render(view) =~ "vestavěná Wi-Fi Raspberry Pi (wlan0)"
+    assert has_element?(view, "#wifi-mode button.on", "Jen vestavěná")
+  after
+    Application.delete_env(:arclock_core, :wifi_sim_ifaces)
+    Arclock.Race.Server.set_wifi_mode(:auto)
+    Arclock.Net.Wifi.poll()
+  end
+
+  test "vypnutí bzučáku: přepínač, upozornění u všech, zapnutí z lišty", %{conn: conn} do
+    view = operator(conn)
+    {:ok, viewer, _} = live(conn, ~p"/")
+    click(view, "go", %{"s" => "nastaveni"})
+    refute has_element?(view, "#muted-bar")
+
+    render_click(view, "buzmute", %{"v" => "1"})
+    assert has_element?(view, "#buz-mute button.on", "Vypnutý")
+    assert render(viewer) =~ "Bzučák je vypnutý"
+    refute has_element?(viewer, "#muted-bar button")
+
+    render_click(view, "buzmute", %{"v" => "0"})
+    refute has_element?(view, "#muted-bar")
+    refute Server.buzzer_muted?()
+  after
+    Server.set_buzzer_muted(false)
+  end
 end

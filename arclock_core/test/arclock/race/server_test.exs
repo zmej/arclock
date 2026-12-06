@@ -92,4 +92,14 @@ defmodule Arclock.Race.ServerTest do
   after
     File.rm(Arclock.Persist.path("settings"))
   end
+
+  test "ztlumení bzučáku se rozešle a neukládá" do
+    Server.subscribe()
+    :ok = Server.set_buzzer_muted(true)
+    assert_receive {:buzzer_muted, true}
+    assert Server.buzzer_muted?()
+    refute Map.has_key?(Map.from_struct(Arclock.Settings.load()), :buzzer_muted)
+    :ok = Server.set_buzzer_muted(false)
+    refute Server.buzzer_muted?()
+  end
 end

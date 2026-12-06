@@ -67,7 +67,9 @@ Hotovo (kroky 1, 2 a 4 postupu v `docs/technicky_navrh.md`, kap. 12, a podstatn�
   Eliminace, Finále, Předvolby s editorem, Nastavení) v LiveView, role
   sledující/ovládající s PINem, dialog po restartu, zvuk v prohlížeči. Testy
   LiveView.
+* Wi-Fi: síť vysílá USB adaptér, a když chybí nebo selže, vestavěná Wi-Fi;
+  volba Automaticky / Jen vestavěná v Nastavení (kap. 8.3).
 * `arclock_firmware` – GPIO ovladače, piny z v2, port 80, AP + DHCP + DNS.
 
-Zbývá (krok 5): vlastní `config.txt` –
-vypnout SPI a vestavěnou Wi-Fi, USB adaptér, obnovení PINu z USB disku (krok 5).
+Zbývá (krok 5): vlastní `config.txt` – vypnout SPI; vlastní systém Nerves
+s ovladačem USB adaptéru (kap. 8.2); obnovení PINu z USB disku.
