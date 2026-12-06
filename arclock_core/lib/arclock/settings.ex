@@ -55,6 +55,19 @@ defmodule Arclock.Settings do
   end
 
   @doc """
+  Sůl a hash nového PINu (4–8 číslic). Výpočet je záměrně pomalý (PBKDF2), proto
+  ho dělá volající proces, ne `Race.Server`, aby nezdržel odpočet.
+  """
+  def hash_new_pin(pin) do
+    if valid_pin?(pin) do
+      salt = :crypto.strong_rand_bytes(16)
+      {:ok, salt, hash(pin, salt)}
+    else
+      {:error, :pin_format}
+    end
+  end
+
+  @doc """
   Obnoví výchozí PIN 5678 v běžící časomíře a uloží ho (SSH konzole:
   `Arclock.Settings.reset_pin()`; při startu také USB flash disk se souborem
   `arclock-reset-pin`). Ostatní nastavení zůstane.

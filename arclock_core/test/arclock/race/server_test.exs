@@ -51,6 +51,38 @@ defmodule Arclock.Race.ServerTest do
     File.rm(Arclock.Persist.path("settings"))
   end
 
+  test "PIN: ověření, blokace po 5 chybách, změna zvýší verzi a rozešle se" do
+    Server.subscribe()
+    v = Server.pin_version()
+    assert {:ok, ^v} = Server.verify_pin("5678")
+    for _ <- 1..4, do: assert({:error, :wrong} = Server.verify_pin("0000"))
+    assert {:error, {:locked, 30_000}} = Server.verify_pin("0000")
+    # zablokováno i pro správný PIN
+    assert {:error, {:locked, ms}} = Server.verify_pin("5678")
+    assert ms > 29_000 and Server.pin_locked_ms() > 0
+    :sys.replace_state(Server, &%{&1 | pin_lock_until: nil})
+    assert {:ok, v2} = Server.change_pin("123456")
+    assert v2 == v + 1
+    assert_receive {:pin_version, ^v2}
+    assert {:error, :wrong} = Server.verify_pin("5678")
+    assert {:ok, ^v2} = Server.verify_pin("123456")
+    assert {:error, :pin_format} = Server.change_pin("12")
+    :ok = Arclock.Settings.reset_pin()
+  after
+    File.rm(Arclock.Persist.path("settings"))
+  end
+
+  test "pípnutí a změna displeje se rozesílají" do
+    Server.subscribe()
+    Arclock.HW.Display.subscribe()
+    :ok = Server.command({:test_beep, 2})
+    assert_receive {:beep, 2, _tone, _gap}
+    :ok = Server.command({:go, :eliminace})
+    assert_receive {:hw_display, "   "}
+    :ok = Server.command({:go, :zavod})
+    assert_receive {:hw_display, "A 1"}
+  end
+
   test "obnovení PINu přes konzoli" do
     Server.subscribe()
     v = Server.settings().pin_version

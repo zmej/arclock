@@ -34,6 +34,45 @@ defmodule Arclock.Race.Server do
 
   def settings, do: GenServer.call(__MODULE__, :settings)
 
+  @pin_max_fails 5
+  @pin_lock_ms 30_000
+
+  @doc """
+  Ověří PIN. Po #{@pin_max_fails} chybných pokusech se zadávání na 30 s zablokuje pro celou
+  časomíru. Vrací `{:ok, pin_version}`, `{:error, :wrong}` nebo `{:error, {:locked, ms}}`.
+  Hash se počítá v procesu volajícího, odpočet tím není zdržen.
+  """
+  def verify_pin(pin) do
+    case GenServer.call(__MODULE__, :pin_check_data) do
+      {:locked, ms} ->
+        {:error, {:locked, ms}}
+
+      {:ok, settings} ->
+        ok = Settings.check_pin(settings, pin)
+        GenServer.call(__MODULE__, {:pin_attempt, ok, settings.pin_version})
+    end
+  end
+
+  @doc "Zbývající doba blokace zadávání PINu v ms (0 = neblokováno)."
+  def pin_locked_ms do
+    case GenServer.call(__MODULE__, :pin_check_data) do
+      {:locked, ms} -> ms
+      {:ok, _} -> 0
+    end
+  end
+
+  @doc """
+  Nastaví nový PIN, uloží ho a zvýší `pin_version`. Ostatní ovládající relace
+  dostanou `{:pin_version, v}` a přepnou se na sledující. Vrací `{:ok, pin_version}`.
+  """
+  def change_pin(pin) do
+    with {:ok, salt, hash} <- Settings.hash_new_pin(pin) do
+      GenServer.call(__MODULE__, {:store_pin, salt, hash})
+    end
+  end
+
+  def pin_version, do: settings().pin_version
+
   @doc "Obnoví výchozí PIN a uloží nastavení. Ostatní ovládající relace ztratí oprávnění."
   def reset_pin, do: GenServer.call(__MODULE__, :reset_pin)
 
@@ -43,7 +82,7 @@ defmodule Arclock.Race.Server do
     Buzzer.configure(settings.tone_ms, settings.gap_ms)
     core = Core.restore(load(:presets), load(:position))
     {core, effects} = Core.boot(core)
-    st = %{core: core, settings: settings, epoch: 0}
+    st = %{core: core, settings: settings, epoch: 0, pin_fails: 0, pin_lock_until: nil}
     {st, _reply} = run_effects(st, effects)
     {:ok, st}
   end
@@ -78,8 +117,7 @@ defmodule Arclock.Race.Server do
     case Settings.put_beep(st.settings, tone, gap) do
       {:ok, settings} ->
         Buzzer.configure(tone, gap)
-        :ok = Settings.save(settings)
-        {:reply, :ok, %{st | settings: settings}}
+        {:reply, :ok, store_settings(st, settings, :beep)}
 
       err ->
         {:reply, err, st}
@@ -91,9 +129,39 @@ defmodule Arclock.Race.Server do
 
   def handle_call(:reset_pin, _from, st) do
     {:ok, settings} = Settings.reset_pin(st.settings)
-    :ok = Settings.save(settings)
-    Phoenix.PubSub.broadcast(Arclock.PubSub, @topic, {:pin_version, settings.pin_version})
-    {:reply, :ok, %{st | settings: settings}}
+    {:reply, :ok, store_settings(st, settings, :pin)}
+  end
+
+  def handle_call(:pin_check_data, _from, st) do
+    now = now()
+
+    if st.pin_lock_until && now < st.pin_lock_until,
+      do: {:reply, {:locked, st.pin_lock_until - now}, st},
+      else: {:reply, {:ok, st.settings}, %{st | pin_lock_until: nil}}
+  end
+
+  # Výsledek ověření PINu; verze chrání před změnou PINu mezi ověřením a zápisem.
+  def handle_call(
+        {:pin_attempt, true, version},
+        _from,
+        %{settings: %{pin_version: version}} = st
+      ),
+      do: {:reply, {:ok, version}, %{st | pin_fails: 0}}
+
+  def handle_call({:pin_attempt, _ok, _version}, _from, st) do
+    fails = st.pin_fails + 1
+
+    if fails >= @pin_max_fails,
+      do:
+        {:reply, {:error, {:locked, @pin_lock_ms}},
+         %{st | pin_fails: 0, pin_lock_until: now() + @pin_lock_ms}},
+      else: {:reply, {:error, :wrong}, %{st | pin_fails: fails}}
+  end
+
+  def handle_call({:store_pin, salt, hash}, _from, st) do
+    s = st.settings
+    settings = %{s | pin_salt: salt, pin_hash: hash, pin_version: s.pin_version + 1}
+    {:reply, {:ok, settings.pin_version}, store_settings(st, settings, :pin)}
   end
 
   @impl true
@@ -103,6 +171,22 @@ defmodule Arclock.Race.Server do
   end
 
   def handle_info({:tick, _stale, _n}, st), do: {:noreply, st}
+
+  defp store_settings(st, settings, what) do
+    case Settings.save(settings) do
+      :ok -> :ok
+      err -> Logger.error("Uložení settings.etf selhalo: #{inspect(err)}")
+    end
+
+    msg =
+      case what do
+        :pin -> {:pin_version, settings.pin_version}
+        :beep -> {:beep_settings, settings.tone_ms, settings.gap_ms}
+      end
+
+    Phoenix.PubSub.broadcast(Arclock.PubSub, @topic, msg)
+    %{st | settings: settings}
+  end
 
   defp dispatch(st, event) do
     {core, effects} = Core.handle(st.core, event, now())
@@ -119,7 +203,19 @@ defmodule Arclock.Race.Server do
   end
 
   defp effect({:display, text}, st), do: tap(st, fn _ -> Display.show(text) end)
-  defp effect({:beep, n}, st), do: tap(st, fn _ -> Buzzer.play(n) end)
+
+  defp effect({:beep, n}, st) do
+    Buzzer.play(n)
+    # Zrcadlo v prohlížeči ukáže „♪×n“, případně zahraje zvuk.
+    Phoenix.PubSub.broadcast(
+      Arclock.PubSub,
+      @topic,
+      {:beep, n, st.settings.tone_ms, st.settings.gap_ms}
+    )
+
+    st
+  end
+
   defp effect(:display_test, st), do: tap(st, fn _ -> Display.test() end)
   defp effect(:cancel_ticks, st), do: %{st | epoch: st.epoch + 1}
 

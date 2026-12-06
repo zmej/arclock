@@ -223,7 +223,7 @@ Při pauze se uloží zbývající čas v ms (`remaining_ms = deadline − now`)
 
 * Jedna `ArclockWeb.ClockLive` se stránkami jako živými komponentami: Závod, Dostřel, Přestávka, Eliminace, Finále, Předvolby, Editor, Nastavení. URL `/zavod`, `/eliminace`, … (live navigation), aby šlo obrazovku obnovit a zůstat na ní.
 * Stav se do LiveView dostává přes `Phoenix.PubSub` (`"race"`): po každé změně a každém tiku server rozešle `view_state` (malá mapa: displej, nadpisy, povolená tlačítka, …). LiveView posílá jen změny (diff) – za sekundu desítky bajtů.
-* **HTML a CSS** se převezmou z prototypu: stejná rozložení, kontejnerové dotazy (mobil < 760 px, tablet 760–1049 px, notebook ≥ 1050 px), stejné velikosti prvků. JavaScript prototypu se nahradí `phx-click` / `phx-change`; vlastní JS bude jen malý hák (hook) pro číselná pole (výběr obsahu po klepnutí, numerická klávesnice).
+* **HTML a CSS** se převezmou z prototypu: stejná rozložení, kontejnerové dotazy (mobil < 760 px, tablet 760–1049 px, notebook ≥ 1050 px), stejné velikosti prvků. JavaScript prototypu se nahradí `phx-click` / `phx-change`. Vlastní JS (`assets/js/app.js`) má jen dva háky (hooks): uložení tokenu ovládajícího a zvuk pípnutí v prohlížeči přes WebAudio (zapíná se zaškrtávátkem, volba se pamatuje v prohlížeči). CSS je přímo z prototypu; Tailwind ani daisyUI z výchozí šablony Phoenixu se nepoužívají a esbuild sbalí JS i CSS.
 * Zrcadlo displeje se vykresluje ze stejného řetězce znaků, který dostává hardware (`"A 7"`, `"143"`, `"---"`, `"   "`) – shoda je zaručená.
 * Zamykání navigace během odpočtu a skrývání nepoužitelných tlačítek vychází z `view_state` – rozhoduje server.
 * Potvrzovací dialogy (jen 3 povolené) přes `data-confirm`.
@@ -283,13 +283,75 @@ Vypínání: jako dosud vytažením ze zásuvky – žádný povel „vypnout“
 | **C. Nekovové okénko ve skříni** | Pi umístit k horní nebo boční stěně a kus plechu u antény nahradit plastem | skoro zdarma, beze změny softwaru | zlepší jen směr, kam okénko míří; za skříní slabší |
 | Mobil na střelecké čáře | současný provizorní stav | nic nestojí | rozhodčí není u ovladače |
 
-**Rozhodnuto: A** (6. 12. 2026) – odpovídá vašemu záměru a řeší i stání za displejem. Software s tím počítá: rozhraní pro přístupový bod (`wlan0` vestavěná / `wlan1` USB / `eth0` + externí AP) bude volba v konfiguraci firmwaru. Pokud bude stolek rozhodčího daleko (desítky metrů) nebo za překážkou, je **B** nejjistější. Konkrétní USB adaptér vybereme podle čipů podporovaných systémem Nerves pro RPi 3.
+**Rozhodnuto: A** (6. 12. 2026) – odpovídá vašemu záměru a řeší i stání za displejem. Software s tím počítá: rozhraní pro přístupový bod (`wlan0` vestavěná / `wlan1` USB / `eth0` + externí AP) bude volba v konfiguraci firmwaru. Pokud bude stolek rozhodčího daleko (desítky metrů) nebo za překážkou, je **B** nejjistější. Výběr konkrétního USB adaptéru je v kap. 8.2.
+
+### 8.2 USB Wi-Fi adaptér
+
+Průzkum z 6. 12. 2026. Ceny jsou orientační; skladovou dostupnost v ČR je třeba
+ověřit před nákupem.
+
+**Výchozí stav.** Standardní systém `nerves_system_rpi3` (2.2.x) obsahuje jen
+ovladač vestavěné Wi-Fi (`brcmfmac`). Pro **jakýkoli** USB adaptér je proto
+potřeba **vlastní sestavení systému Nerves** s ovladačem čipu, případně i s jeho
+firmwarem. Na ovladač s podporou režimu přístupového bodu (AP) je potřeba dbát:
+časomíra síť vysílá, nepřipojuje se k jiné.
+
+**Požadavky na adaptér.** Konektor RP-SMA pro odnímatelnou anténu (kvůli
+umístění na horní hraně skříně), čip s ovladačem v jádře Linuxu
+a s fungujícím režimem AP, napájení z USB portu Pi 3.
+
+| Adaptér | Čip / ovladač jádra | Anténa | Cena | Co je potřeba v systému |
+|---|---|---|---|---|
+| **ALFA AWUS036ACHM** (doporučeno) | MediaTek MT7610U / `mt76x0u` | 1× RP-SMA, odnímatelná | ~49–54 € | `CONFIG_MT76x0U=m`; firmware `mediatek/mt7610u.bin` přes `rootfs_overlay` (Buildroot pro něj nemá volbu) |
+| ALFA AWUS036ACM | MediaTek MT7612U / `mt76x2u` | 2× RP-SMA | ~57 € (Kaufland.cz ~1100 Kč) | `CONFIG_MT76x2U=m`, `BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT76X2E` |
+| adaptéry s RT5370 / RT5372 / RT5572 | Ralink / `rt2800usb` | podle výrobce | levné | `CONFIG_RT2X00=m`, `CONFIG_RT2800USB=m`, `CONFIG_RT2800USB_RT53XX=y` (pro RT5572 i `CONFIG_RT2800USB_RT55XX=y`); firmware už v systému je |
+
+* **RT53xx/RT5572** dají nejméně práce: jen volby jádra, stejné jako mají oficiální
+  systémy `nerves_system_rpi` a `nerves_system_bbb`. Kvalitní kusy s odnímatelnou
+  anténou se ale v EU špatně shánějí.
+* **AWUS036ACHM** je dostupný, má odnímatelnou anténu a ovladač `mt76` je
+  v jádře dlouhodobě udržovaný a režim AP podporuje.
+
+**Čemu se vyhnout:**
+
+* **MT7601U** – ovladač neumí režim AP. Levné adaptéry s tímto čipem se často
+  prodávají jako „RT5370“; před nákupem ověřit skutečný čip (`lsusb`: ID `148f:7601`).
+* **TP-Link TL-WN722N v2/v3** – jiný čip (Realtek) než původní v1, bez spolehlivé
+  podpory AP v jádře.
+* **AR9271** (`ath9k_htc`) – funguje, ale adaptéry se už nevyrábějí.
+
+**Postup vlastního systému** (krok 5):
+
+1. Fork `nerves_system_rpi3` na tagu odpovídajícím použité verzi (nyní v2.2.5).
+2. V `arclock_firmware/mix.exs` ho použít jako závislost s cestou
+   (`path: "../nerves_system_arclock_rpi3"`, `nerves: [compile: true]`) místo
+   `nerves_system_rpi3`.
+3. `mix nerves.system.shell` → `make linux-menuconfig` (zapnout ovladač) →
+   `make linux-update-defconfig`; firmware čipu přes `rootfs_overlay`
+   nebo volbu Buildrootu.
+4. První sestavení trvá na nativním Linuxu asi 15–30 min, další jen
+   přírůstkově. Výsledný systém se ukládá do repozitáře, sestavení je opakovatelné.
+5. Při přechodu na novou verzi Nerves se fork přenese na novější tag
+   oficiálního systému (rebase několika změn v `defconfig`).
+
+Návrh na doplnění voleb přímo do oficiálního `nerves_system_rpi3` je možný,
+přijetí ale nejisté (podobný požadavek z roku 2020 je stále otevřený), proto
+s ním nepočítáme.
+
+**Alternativa bez vlastního systému – varianta B z kap. 8.1.** Pi připojené
+kabelem k cestovnímu routeru v režimu AP s externí anténou, např. GL.iNet
+GL-AR300M16-Ext (~39 $, napájení 5 V / 2 A). Ve firmwaru se jen změní rozhraní
+(`eth0` místo `wlan0`) a DHCP/DNS převezme router nebo zůstane na Pi.
+
+**Ověření po zprovoznění:** `VintageNet.info()` ukazuje rozhraní USB adaptéru
+(`wlan0`, pokud je vestavěná Wi-Fi v `config.txt` vypnutá, jinak `wlan1`) v režimu AP, telefon vidí síť ArcheryClock, dosah se změří v terénu (krok 6),
+včetně stání za displejem.
 
 ## 8a. Přístup – PIN
 
 * Každá nová relace prohlížeče je **sledující**. Ovládat smí jen relace, která zadala správný PIN.
 * **PIN:** 4–8 číslic, výchozí **5678**. Ukládá se v `settings.etf` jako hash (PBKDF2-HMAC-SHA256 se solí) spolu s `pin_version` (číslo verze).
-* **Po správném PINu** server zapíše do podepsané relace Phoenixu (cookie) `{:operator, pin_version}`. LiveView při připojení i po obnovení spojení relaci ověří → rozhodčí nemusí PIN zadávat znovu po výpadku Wi-Fi nebo obnovení stránky.
+* **Po správném PINu** server pošle prohlížeči podepsaný token (`Phoenix.Token` s `pin_version`). Prohlížeč ho uloží do `localStorage` a posílá ho při každém připojení LiveView (parametr `op`). LiveView token ověří proti aktuální `pin_version`, takže rozhodčí nemusí PIN zadávat znovu po výpadku Wi-Fi nebo obnovení stránky. Cookie relace se k tomu nepoužívá: LiveView ji za běhu změnit neumí.
 * **Změna PINu** zvýší `pin_version` a rozešle se přes PubSub: všechny ostatní ovládající relace se okamžitě přepnou na sledující; zařízení, které PIN změnilo, dostane novou verzi a ovládá dál. **Přestat ovládat** relaci vrátí mezi sledující.
 * **Ochrana proti zkoušení:** po 5 chybných pokusech se zadávání PINu na 30 s zablokuje (celá časomíra, ne jen jedno zařízení – adresy z DHCP se mohou měnit).
 * **Sledující LiveView:** vlastní obrazovky (Závod, Přestávka, Eliminace, Finále) jen se zobrazením – bez ovládacích prvků, bez Předvoleb a Nastavení. Sledující si obrazovku volí sám; nijak tím neovlivní ovládajícího.
@@ -395,4 +457,4 @@ test chybu našel a vypsal nejkratší posloupnost, která ji způsobí.
 
 ## 14. Otevřené otázky
 
-1. Výběr konkrétního USB Wi-Fi adaptéru s konektorem pro externí anténu: čip musí mít ovladač v systému Nerves pro RPi 3 (nebo ho doplníme do vlastního sestavení systému). Ověří se v kroku 5 postupu implementace, před nákupem.
+1. Volba USB Wi-Fi adaptéru (kap. 8.2): doporučený ALFA AWUS036ACHM s vlastním sestavením systému Nerves, nebo varianta B (Ethernet + samostatný AP) bez vlastního systému.

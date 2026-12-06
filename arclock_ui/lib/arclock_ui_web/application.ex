@@ -8,6 +8,7 @@ defmodule ArclockWeb.Application do
   def start(_type, _args) do
     children = [
       ArclockWeb.Telemetry,
+      ArclockWeb.Presence,
       ArclockWeb.Endpoint
     ]
 

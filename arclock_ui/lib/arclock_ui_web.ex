@@ -80,7 +80,6 @@ defmodule ArclockWeb do
       # HTML escaping functionality
       import Phoenix.HTML
       # Core UI components
-      import ArclockWeb.CoreComponents
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

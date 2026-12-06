@@ -15,8 +15,7 @@ config :arclock_ui, ArclockWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "C7buEk5TzP32am3LMxOYV4tRPbtlb6BwlfTESxCRSx0tFn2f0XSY4IbRUvWbJ7CM",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:arclock_ui, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:arclock_ui, ~w(--watch)]}
+    esbuild: {Esbuild, :install_and_run, [:arclock_ui, ~w(--sourcemap=inline --watch)]}
   ]
 
 # ## SSL Support

@@ -10,6 +10,10 @@ defmodule Arclock.HW.Display do
   alias Arclock.HW.Encoding
 
   @test_step_ms 400
+  @topic "display"
+
+  @doc "Odběr změn displeje: zprávy `{:hw_display, text}`."
+  def subscribe, do: Phoenix.PubSub.subscribe(Arclock.PubSub, @topic)
 
   def start_link(opts \\ []) do
     GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
@@ -75,6 +79,9 @@ defmodule Arclock.HW.Display do
 
   defp write(st, text) do
     drv = st.driver.write(st.drv, Encoding.encode(text))
-    %{st | drv: drv, shown: Encoding.normalize(text)}
+    text = Encoding.normalize(text)
+    # Zrcadlo v prohlížeči ukazuje přesně to, co svítí (i „888“ a test znaků).
+    Phoenix.PubSub.broadcast(Arclock.PubSub, @topic, {:hw_display, text})
+    %{st | drv: drv, shown: text}
   end
 end

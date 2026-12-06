@@ -55,7 +55,7 @@ proměnnou `ARCLOCK_WIFI_PSK`).
 
 ## Stav
 
-Hotovo (kroky 1–2 postupu v `docs/technicky_navrh.md`, kap. 12, a podstatná část kroku 3):
+Hotovo (kroky 1, 2 a 4 postupu v `docs/technicky_navrh.md`, kap. 12, a podstatná část kroku 3):
 
 * `arclock_core` – celá logika závodu v `Race.Core` (kvalifikace s 1–2 řadami,
   trénink, nabídka přestávky, rozstřel po kvalifikaci, dostřel, přestávka,
@@ -63,8 +63,11 @@ Hotovo (kroky 1–2 postupu v `docs/technicky_navrh.md`, kap. 12, a podstatná �
   restartu); `Race.Server` s tiky na absolutní čas, ukládáním pozice
   a předvoleb a nastavením bzučáku. Testy scénářů z kap. 10.1 a vlastnostní
   testy (StreamData).
-* `arclock_ui` – zástupná stránka se zrcadlem displeje a testem bzučáku/displeje.
+* `arclock_ui` – všechny obrazovky z prototypu (Závod, Dostřel, Přestávka,
+  Eliminace, Finále, Předvolby s editorem, Nastavení) v LiveView, role
+  sledující/ovládající s PINem, dialog po restartu, zvuk v prohlížeči. Testy
+  LiveView.
 * `arclock_firmware` – GPIO ovladače, piny z v2, port 80, AP + DHCP + DNS.
 
-Zbývá: obrazovky z prototypu a PIN v UI (krok 4), vlastní `config.txt` –
+Zbývá (krok 5): vlastní `config.txt` –
 vypnout SPI a vestavěnou Wi-Fi, USB adaptér, obnovení PINu z USB disku (krok 5).

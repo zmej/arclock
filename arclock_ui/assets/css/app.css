@@ -1,105 +1,292 @@
-/* See the Tailwind configuration guide for advanced usage
-   https://tailwindcss.com/docs/configuration */
+/* Archery Clock gen3 – styly převzaté z prototypu docs/wireframes.html.
+   Rozvržení se řídí šířkou okna (container queries na #frame):
+   mobil < 760 px, tablet 760–1049 px, notebook ≥ 1050 px. */
+:root {
+  --ink: #111; --mute: #4a4a4a; --line: #999; --soft: #f2f2f2; --bg: #fff;
+  --accent: #1f5fbf; --danger: #b3261e; --led: #ffb000; --led-off: #1c1700;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
 
-@import "tailwindcss" source(none);
-@import "phoenix-colocated/arclock_ui/colocated.css";
-@source "../css";
-@source "../js";
-@source "../../lib/arclock_ui_web";
-/* Required for Tailwind to automatically pick up changes in colocated CSS files in dev */
-@source "../../_build/dev/phoenix-colocated/arclock_ui/*/";
+/* ---------- rám zařízení ---------- */
+#frame { container-type: inline-size; width: 100%; height: 100vh; height: 100dvh; background: var(--bg); overflow: hidden; }
+#app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "status" "main" "nav"; }
+#status { grid-area: status; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--soft); }
+#main { grid-area: main; overflow-y: auto; overflow-x: hidden; padding: 14px; min-width: 0; }
+#nav { grid-area: nav; display: flex; border-top: 1px solid var(--line); background: var(--soft); }
+#nav button { flex: 1; border: 0; background: none; padding: 8px 2px 6px; font: inherit; font-size: 11px; color: var(--mute); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#nav button .ic { font-size: 20px; line-height: 1; }
+#nav button.on { color: var(--accent); font-weight: 600; }
+#nav button.locked { opacity: .35; }
 
-/* A Tailwind plugin that makes "hero-#{ICON}" classes available.
-   The heroicons installation itself is managed by your mix.exs */
-@plugin "../vendor/heroicons";
-
-/* daisyUI Tailwind Plugin. */
-@plugin "daisyui/packages/bundle/daisyui" {
-  themes: false;
+@container (min-width: 760px) {
+  #app { grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "status status" "nav main"; }
+  #nav { flex-direction: column; border-top: 0; border-right: 1px solid var(--line); padding-top: 8px; }
+  #nav button { flex: 0; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 12px 16px; font-size: 15px; }
+  #main { padding: 24px 32px; }
+}
+@container (min-width: 1050px) {
+  .wide-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+  #app { grid-template-columns: 250px minmax(0, 1fr) !important; }
 }
 
-/* daisyUI theme plugin.
-  We ship with two themes, a light one inspired on Phoenix colors and a dark one inspired
-  on Elixir colors. Build your own at: https://daisyui.com/theme-generator/ */
-@plugin "daisyui/packages/bundle/daisyui-theme" {
-  name: "dark";
-  default: false;
-  prefersdark: true;
-  color-scheme: "dark";
-  --color-base-100: oklch(30.33% 0.016 252.42);
-  --color-base-200: oklch(25.26% 0.014 253.1);
-  --color-base-300: oklch(20.15% 0.012 254.09);
-  --color-base-content: oklch(97.807% 0.029 256.847);
-  --color-primary: oklch(58% 0.233 277.117);
-  --color-primary-content: oklch(96% 0.018 272.314);
-  --color-secondary: oklch(58% 0.233 277.117);
-  --color-secondary-content: oklch(96% 0.018 272.314);
-  --color-accent: oklch(60% 0.25 292.717);
-  --color-accent-content: oklch(96% 0.016 293.756);
-  --color-neutral: oklch(37% 0.044 257.287);
-  --color-neutral-content: oklch(98% 0.003 247.858);
-  --color-info: oklch(58% 0.158 241.966);
-  --color-info-content: oklch(97% 0.013 236.62);
-  --color-success: oklch(60% 0.118 184.704);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.21875rem;
-  --size-field: 0.21875rem;
-  --border: 1.5px;
-  --depth: 1;
-  --noise: 0;
+/* ---------- displej (zrcadlo) ---------- */
+.mirror { display: inline-flex; flex-direction: column; align-items: center; background: #111; border-radius: 8px; padding: 6px 10px; position: relative; }
+.mirror .digits { display: flex; gap: 4px; }
+.mirror .cell { position: relative; width: .62em; font: 700 28px/1 "DejaVu Sans", Arial, sans-serif; font-variant-numeric: tabular-nums; text-align: center; }
+.mirror .cell i { color: var(--led-off); font-style: normal; }
+.mirror .cell b { position: absolute; inset: 0; color: var(--led); }
+.mirror.big { display: flex; width: 100%; padding: 10px 0; border-radius: 10px; }
+.mirror.big .digits { gap: 2cqi; }
+.mirror.big .cell { font-size: min(44cqi, 150px); }
+.mirror .beep { position: absolute; top: -8px; right: -8px; background: var(--danger); color: #fff; border-radius: 12px; padding: 1px 7px; font-size: 12px; font-weight: 700; }
+.mirror.big .beep { top: 8px; right: 8px; font-size: 16px; padding: 2px 10px; }
+.mirror-wrap { container-type: inline-size; margin: 6px 0 16px; }
+
+#status .info { flex: 1; min-width: 0; font-size: 12px; line-height: 1.25; }
+#status .info .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status .info .s { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status .conn { font-size: 11px; color: #2e7d32; white-space: nowrap; }
+
+/* ---------- prvky ---------- */
+h1 { font-size: 20px; margin: 0 0 2px; }
+h2 { font-size: 15px; margin: 18px 0 8px; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+.sub { color: var(--mute); margin: 0 0 10px; }
+.row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.row > .grow { flex: 1; }
+.btn { font: inherit; border: 1.5px solid var(--ink); background: #fff; border-radius: 8px; padding: 10px 14px; cursor: pointer; min-height: 44px; }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.btn.danger { border-color: var(--danger); color: var(--danger); }
+.btn.huge { width: 100%; font-size: 26px; font-weight: 800; letter-spacing: .05em; min-height: 84px; margin: 0 0 18px; }
+.btn.small { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+.btn.full { width: 100%; }
+.seg { display: flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; margin: 0 0 14px; }
+.seg button { flex: 1; font: inherit; border: 0; border-left: 1px solid var(--line); background: #fff; padding: 9px 4px; min-height: 44px; cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: var(--ink); color: #fff; font-weight: 600; }
+.seg button:disabled { opacity: .4; cursor: not-allowed; }
+.seg.quick button { font-size: 19px; font-weight: 600; min-height: 52px; }
+.seg button small { display: block; font-size: 11px; opacity: .75; }
+.card { border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0; background: #fff; }
+.card.hl { border-color: var(--accent); box-shadow: 0 0 0 2px #1f5fbf22; }
+.card.pcard { padding: 0; }
+.pitem .lock { font-size: 1em; margin-right: 4px; }
+.card.pcard.builtin { background: #efe5cf; border-color: #b8a47a; }
+.card.pcard.hl { background: #d3e3fa; border-color: var(--accent); border-width: 2px; }
+.card.pcard.hl .pinfo { color: var(--ink); }
+.pitem { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; text-align: left; background: none; border: 0; padding: 12px 14px; font: inherit; color: var(--ink); cursor: pointer; min-height: 60px; }
+.pitem .pname { font-weight: 700; font-size: 17px; }
+.pitem .pinfo { grid-column: 1; color: var(--mute); font-size: 14px; }
+.pitem .chev { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 22px; color: var(--accent); }
+.pbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px 14px; }
+.pcard:not(.open) .pbtns, .pitem .pfull { display: none; }
+.card.warn { border-color: #d4b000; background: #fffbe6; }
+.card .ttl { font-weight: 700; }
+.muted { color: var(--mute); }
+.note { font-size: 12px; color: var(--mute); border-left: 3px solid var(--line); padding-left: 8px; margin: 10px 0; }
+.note.asm { border-color: #d4b000; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; }
+.kv span:nth-child(odd) { color: var(--mute); }
+.status-line { text-align: center; font-size: 16px; font-weight: 600; margin: 4px 0; }
+.status-line:empty { display: none; }
+.badge { display: inline-block; font-size: 11px; border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 0 6px; margin-left: 6px; vertical-align: middle; }
+.lock { font-size: 12px; }
+
+.stepper { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--soft); }
+.stepper .lbl small { display: block; color: var(--mute); font-size: 12px; }
+.stepper .ctl { display: flex; align-items: center; gap: 6px; }
+.stepper .ctl button { width: 44px; height: 44px; font-size: 20px; border: 1.5px solid var(--ink); background: #fff; border-radius: 8px; cursor: pointer; }
+.stepper .ctl button:disabled { opacity: .3; }
+.stepper .val { min-width: 56px; text-align: center; font-size: 18px; font-weight: 700; }
+.numin { width: 88px; height: 44px; font: 700 20px/1 system-ui, sans-serif; text-align: center; border: 1.5px solid var(--ink); border-radius: 8px; -moz-appearance: textfield; }
+.numin::-webkit-outer-spin-button, .numin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.err { color: var(--danger); font-size: 14px; min-height: 20px; margin: 6px 0 10px; }
+input[type=text] { font: inherit; width: 100%; padding: 10px; border: 1.5px solid var(--ink); border-radius: 8px; }
+
+.pos { border: 1.5px dashed var(--ink); border-radius: 10px; padding: 8px 12px; margin-top: 8px; }
+.pos .prow { display: grid; grid-template-columns: 80px 44px 1fr 44px; align-items: center; gap: 6px; margin: 6px 0; }
+.pos .prow button { height: 44px; font-size: 18px; border: 1.5px solid var(--ink); background: #fff; border-radius: 8px; cursor: pointer; }
+.pos .prow button:disabled { opacity: .3; }
+.pos .prow .v { text-align: center; font-weight: 700; }
+.pos .prow .shift-seg { grid-column: 2 / 5; margin: 0; }
+.pos .prow .shift-seg button { border-radius: 0; border: 0; border-left: 1px solid var(--line); height: 44px; font-weight: 700; }
+.pos .prow .shift-seg button:first-child { border-left: 0; }
+.pos .prow .shift-seg button.on { background: var(--ink); color: #fff; }
+.toggle { width: 100%; text-align: left; background: none; border: 0; font: inherit; padding: 10px 0; cursor: pointer; color: var(--accent); font-weight: 600; }
+.toggle:disabled { color: var(--mute); cursor: not-allowed; }
+.toggle.pos-toggle { margin-top: 28px; padding: 14px 4px; min-height: 56px; font-size: 19px; border-top: 1px solid var(--line); }
+
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.side { border: 1.5px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; }
+.side.act { border: 3px solid var(--accent); }
+.side .nm { font-size: 12px; color: var(--mute); text-transform: uppercase; }
+.side .tm { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.side .ar { font-size: 13px; }
+
+.order { font: 13px/1.5 "DejaVu Sans Mono", monospace; background: var(--soft); border-radius: 8px; padding: 8px 10px; }
+
+#modal:empty { display: none; }
+#status .conn { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.role { font: 600 11px/1 system-ui, sans-serif; padding: 4px 7px; border-radius: 12px; border: 1.5px solid #8a6d00; background: #fff3c4; color: #5a4600; cursor: pointer; white-space: nowrap; }
+.role.op { border-color: #2e7d32; background: #e6f4e7; color: #1b5e20; }
+#app.viewer #main button:not(.vo), #app.viewer #main .seg, #app.viewer #main .pos, #app.viewer #main .stepper,
+#app.viewer #main input, #app.viewer #main .err, #app.viewer #main .note, #app.viewer #main h2 { display: none !important; }
+.viewer-bar { margin-top: 22px; border: 2px dashed #8a6d00; background: #fffbe6; border-radius: 10px; padding: 12px; }
+.viewer-bar .ttl { font-weight: 700; }
+.viewer-bar .muted { margin: 4px 0 12px; }
+.pinbox { text-align: center; max-width: 380px !important; }
+.pindots { display: flex; justify-content: center; gap: 14px; margin: 14px 0 6px; }
+.pindots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); }
+.pindots span.on { background: var(--ink); }
+.pinbox .err { min-height: 22px; }
+.pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0 16px; }
+.pinpad button { min-height: 62px; font: 700 26px/1 system-ui, sans-serif; border: 2px solid var(--ink); border-radius: 12px; background: #fff; cursor: pointer; }
+.pinpad button.ok { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pinpad button:disabled { opacity: .35; }
+.pinform { display: flex; gap: 14px; flex-wrap: wrap; }
+.pinform label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.pinin { width: 150px !important; letter-spacing: 6px; }
+#modal { position: fixed; inset: 0; background: #0006; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+#modal .box { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; max-height: 90vh; overflow: auto; }
+#toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+#toast.show { opacity: 1; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px; align-items: start; }
+
+/* ---------- tablet a notebook: venku na slunci, vratký stolek → vše velké a kontrastní ---------- */
+@container (min-width: 760px) {
+  .card.pcard { padding: 0; }
+  .pitem { padding: 18px 20px; min-height: 90px; }
+  .pitem .pname { font-size: 24px; }
+  .pitem .pinfo { font-size: 20px; color: var(--ink); }
+  .pitem .chev { font-size: 32px; }
+  .pbtns { gap: 14px; padding: 0 20px 20px; }
+  #app { grid-template-columns: 210px minmax(0, 1fr); }
+  #status { padding: 10px 20px; gap: 18px; border-bottom-width: 2px; }
+  #status .mirror .cell { font-size: 42px; }
+  #status .info .t { font-size: 22px; }
+  #status .info .s { font-size: 18px; color: var(--ink); }
+  #status .conn { font-size: 18px; }
+  .role { font-size: 17px; padding: 7px 12px; border-radius: 16px; border-width: 2px; }
+  .viewer-bar { padding: 18px 20px; }
+  .viewer-bar .ttl { font-size: 24px; }
+  .pinbox { max-width: 460px !important; }
+  .pinpad button { min-height: 80px; font-size: 34px; }
+  .pinform label { font-size: 20px; }
+  #nav { border-right-width: 2px; }
+  #nav button { font-size: 22px; padding: 20px 22px; color: var(--ink); border-left: 6px solid transparent; }
+  #nav button .ic { font-size: 30px; }
+  #nav button.on { background: #fff; border-left-color: var(--accent); }
+  #main { padding: 28px 36px; font-size: 20px; }
+  .cols { gap: 0 36px; }
+  h1 { font-size: 36px; margin-bottom: 4px; }
+  h2 { font-size: 20px; margin: 26px 0 12px; color: var(--ink); }
+  .sub { font-size: 24px; color: var(--ink); margin-bottom: 18px; }
+  .row { gap: 22px; }
+  .btn { font-size: 24px; min-height: 76px; padding: 14px 22px; border-width: 2.5px; border-radius: 12px; }
+  .btn.huge { font-size: 44px; min-height: 140px; margin-bottom: 26px; }
+  .row .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  .btn.small { font-size: 19px; min-height: 56px; padding: 8px 16px; }
+  .seg { border-width: 2.5px; border-radius: 12px; margin-bottom: 22px; }
+  .seg button { font-size: 24px; min-height: 72px; }
+  .seg.quick button { font-size: 32px; min-height: 88px; font-weight: 700; }
+  .card { padding: 18px 20px; border-width: 2px; }
+  .card .ttl { font-size: 24px; }
+  .card .muted { font-size: 18px !important; color: var(--ink); }
+  .badge { font-size: 15px; padding: 1px 8px; }
+  .lock { font-size: 18px; }
+  .note { font-size: 18px; color: var(--ink); border-left-width: 5px; padding-left: 12px; }
+  .status-line { font-size: 30px; margin: 8px 0; }
+  .stepper { padding: 14px 0; }
+  .stepper .lbl { font-size: 22px; }
+  .stepper .lbl small { font-size: 17px; color: var(--ink); }
+  .stepper .ctl { gap: 12px; }
+  .stepper .ctl button { width: 72px; height: 72px; font-size: 32px; border-width: 2.5px; border-radius: 12px; }
+  .stepper .val { font-size: 30px; min-width: 80px; }
+  .numin { width: 140px; height: 72px; font-size: 34px; border-width: 2.5px; border-radius: 12px; }
+  .err { font-size: 20px; }
+  input[type=text] { font-size: 24px; padding: 16px; border-width: 2.5px; border-radius: 12px; }
+  .pos { padding: 14px 18px; border-width: 2.5px; }
+  .pos .prow { grid-template-columns: 130px 72px 1fr 72px; gap: 12px; margin: 12px 0; }
+  .pos .prow span:first-child { font-size: 22px; }
+  .pos .prow button { height: 72px; font-size: 30px; border-width: 2.5px; border-radius: 12px; }
+  .pos .prow .v { font-size: 28px; }
+  .pos .prow .shift-seg button { height: 72px; font-size: 28px; }
+  .toggle { font-size: 24px; }
+  .toggle.pos-toggle { font-size: 28px; min-height: 80px; margin-top: 32px; }
+  .sides { gap: 18px; margin: 16px 0; }
+  .side { padding: 14px; border-width: 2px; }
+  .side.act { border-width: 6px; }
+  .side .nm { font-size: 20px; color: var(--ink); }
+  .side .tm { font-size: 60px; }
+  .side .ar { font-size: 22px; }
+  .order { font-size: 20px; }
+  .mirror.big .cell { font-size: min(44cqi, 320px); }
+  .mirror.big .beep { font-size: 24px; padding: 4px 14px; }
+}
+/* ---------- jen tablet (760–1049 px): menší prvky, méně posouvání; dotykový cíl min. 56 px a mezery min. 14 px ---------- */
+@container (min-width: 760px) and (max-width: 1049px) {
+  #app { grid-template-columns: 180px minmax(0, 1fr); }
+  #status { padding: 8px 18px; }
+  #status .mirror .cell { font-size: 34px; }
+  #nav button { font-size: 19px; padding: 14px 16px; }
+  #nav button .ic { font-size: 24px; }
+  #main { padding: 18px 26px; font-size: 18px; }
+  h1 { font-size: 28px; }
+  h2 { margin: 18px 0 10px; }
+  .sub { font-size: 20px; margin-bottom: 12px; }
+  .row { gap: 16px; }
+  .btn { font-size: 21px; min-height: 58px; padding: 10px 18px; }
+  .btn.huge { font-size: 34px; min-height: 96px; margin-bottom: 18px; }
+  .row[style*="margin-top:18px"] { margin-top: 14px !important; }
+  .seg { margin-bottom: 16px; }
+  .seg button { font-size: 21px; min-height: 58px; }
+  .seg.quick button { font-size: 26px; min-height: 66px; }
+  .card { padding: 14px 16px; margin: 8px 0; }
+  .card .ttl { font-size: 21px; }
+  .status-line { font-size: 24px; margin: 4px 0; }
+  .stepper { padding: 8px 0; }
+  .stepper .lbl { font-size: 20px; }
+  .stepper .ctl button { width: 58px; height: 58px; font-size: 28px; }
+  .stepper .val { font-size: 26px; min-width: 70px; }
+  .numin { width: 120px; height: 58px; font-size: 28px; }
+  input[type=text] { font-size: 21px; padding: 12px; }
+  .pos { padding: 10px 16px; }
+  .pos .prow { grid-template-columns: 110px 58px 1fr 58px; gap: 14px; margin: 16px 0; }
+  .pos .prow span:first-child { font-size: 20px; }
+  .pos .prow button, .pos .prow .shift-seg button { height: 58px; font-size: 24px; }
+  .pos .prow .v { font-size: 24px; }
+  .toggle.pos-toggle { font-size: 24px; min-height: 58px; margin-top: 18px; }
+  .sides { gap: 16px; margin: 12px 0; }
+  .side { padding: 10px; }
+  .side .tm { font-size: 46px; }
+  .side .ar { font-size: 19px; }
+  .mirror.big .cell { font-size: min(32cqi, 220px); }
+  .pitem { padding: 12px 18px; min-height: 64px; }
+  .pitem .pname { font-size: 21px; }
+  .pitem .pinfo { font-size: 18px; }
+  .pbtns { gap: 14px; padding: 0 18px 16px; }
+  .note { font-size: 17px; }
 }
 
-@plugin "daisyui/packages/bundle/daisyui-theme" {
-  name: "light";
-  default: true;
-  prefersdark: false;
-  color-scheme: "light";
-  --color-base-100: oklch(98% 0 0);
-  --color-base-200: oklch(96% 0.001 286.375);
-  --color-base-300: oklch(92% 0.004 286.32);
-  --color-base-content: oklch(21% 0.006 285.885);
-  --color-primary: oklch(70% 0.213 47.604);
-  --color-primary-content: oklch(98% 0.016 73.684);
-  --color-secondary: oklch(55% 0.027 264.364);
-  --color-secondary-content: oklch(98% 0.002 247.839);
-  --color-accent: oklch(0% 0 0);
-  --color-accent-content: oklch(100% 0 0);
-  --color-neutral: oklch(44% 0.017 285.786);
-  --color-neutral-content: oklch(98% 0 0);
-  --color-info: oklch(62% 0.214 259.815);
-  --color-info-content: oklch(97% 0.014 254.604);
-  --color-success: oklch(70% 0.14 182.503);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.21875rem;
-  --size-field: 0.21875rem;
-  --border: 1.5px;
-  --depth: 1;
-  --noise: 0;
+/* ---------- notebook: seznam předvoleb s úplným souhrnem a tlačítky bez rozbalování ---------- */
+@container (min-width: 1050px) {
+  .cols { grid-template-columns: 1fr; }
+  .card.pcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .pitem { cursor: default; pointer-events: none; grid-template-columns: 1fr; min-height: 0; }
+  .pitem .pinfo, .pitem .chev { display: none; }
+  .pitem .pfull { display: block; font-size: 20px; color: var(--ink); }
+  .pcard:not(.open) .pbtns, .pbtns { display: grid; grid-template-columns: repeat(4, auto); padding: 14px 20px 14px 0; }
+  .pbtns .btn { min-height: 64px; font-size: 20px; padding: 8px 6px; }
+  .pcard:not(.open) .pbtns, .pbtns { grid-template-columns: repeat(4, 124px); gap: 10px; }
+  .pbtns .b-load { grid-column: 1; } .pbtns .b-edit { grid-column: 2; } .pbtns .b-dup { grid-column: 3; } .pbtns .b-del { grid-column: 4; }
 }
 
-/* Add variants based on LiveView classes */
-@custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
-@custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);
-@custom-variant phx-change-loading (.phx-change-loading&, .phx-change-loading &);
-
-/* Use the data attribute for dark mode  */
-@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
-
-/* Make LiveView wrapper divs transparent for layout */
-[data-phx-session], [data-phx-teleported-src] { display: contents }
-
-/* This file is for your main application CSS */
+/* ---------- doplňky oproti prototypu ---------- */
+#status .conn .lost { display: none; color: var(--danger); font-weight: 700; }
+.phx-error #status .conn .ok, .phx-client-error #status .conn .ok { display: none; }
+.phx-error #status .conn .lost, .phx-client-error #status .conn .lost { display: inline; }
+#toast:empty { display: none; }
+.sound { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+.sound input { width: 26px; height: 26px; }
+button { -webkit-tap-highlight-color: transparent; }
