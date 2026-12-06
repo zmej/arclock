@@ -1,0 +1,340 @@
+# Archery Clock gen3 – technický návrh
+
+Verze 0.1 · 6. 12. 2026 · navazuje na `navrh_UI.md`, `popis_zavodu.md` a prototyp `wireframes.html`
+
+## 1. Cíle a výchozí rozhodnutí
+
+| Rozhodnutí | Volba |
+|---|---|
+| Hardware | **Beze změny z v2**: Raspberry Pi 3, tři řadiče číslic (4bitový kód na GPIO), bzučák na GPIO 21, 12V zdroj. |
+| Platforma | **Elixir + Phoenix LiveView na Nerves** (Elixir 1.20 / OTP 29 – stejná hlavní verze OTP jako systém Nerves pro RPi 3, Phoenix 1.8, LiveView 1.2). |
+| Ovládání | Webový prohlížeč (mobil, tablet, notebook) přes Wi-Fi přístupový bod časomíry. Nic se neinstaluje. |
+| Zdroj pravdy | **Server (Pi).** Celý stav závodu i odpočet běží na Pi; prohlížeč je jen ovladač a zobrazení. Odpojení telefonu závod neovlivní. |
+| Specifikace chování | `navrh_UI.md` + prototyp `wireframes.html` (spustitelná reference logiky) + uživatelský manuál. |
+
+### Poučení z v2, která gen3 řeší
+
+| Problém v2 | Příčina | Řešení v gen3 |
+|---|---|---|
+| Odpočet se časem zpožďuje | `Process.send_after(self(), :tick, 1000)` po každém kroku – zpoždění se sčítá | Tiky plánované k **absolutním okamžikům** z monotónních hodin (kap. 5.1) |
+| 3 pípnutí přišla o 1 s později než `0` | Konec se vyhodnotil až tikem po zobrazení `0` | Zobrazení `0` a start 3 pípnutí v **jednom kroku** stavového automatu |
+| Pípání blokuje proces na sekundy | `Process.sleep` v `Buzzer` | Neblokující přehrávač vzorů s časovači; nový signál přeruší starý (kap. 5.3) |
+| Riziko poškození SD karty při vytažení ze zásuvky | Raspbian s RW systémem | Nerves: systém jen pro čtení, data v malém oddílu s atomickým zápisem (kap. 7) |
+| Po výpadku se ztratí pozice závodu | Stav jen v paměti | Uložení pozice po každé změně, dialog „Závod byl přerušen“ (kap. 7) |
+| Safari zapomínalo nastavení | Část stavu v prohlížeči | Veškerý stav na serveru, LiveView jen vykresluje |
+| Ruční instalace, záloha přes `image-backup` | Raspbian | Firmware jako jeden soubor `.fw`, nahrání přes `mix burn` / `mix upload`, A/B oddíly s návratem (kap. 9) |
+
+## 2. Hardware (beze změny)
+
+### 2.1 Zapojení GPIO (číslování BCM)
+
+| Signál | Bit a | Bit b | Bit c | Bit d |
+|---|---|---|---|---|
+| Stovky | GPIO 4 | GPIO 17 | GPIO 27 | GPIO 22 |
+| Desítky | GPIO 10 | GPIO 9 | GPIO 11 | GPIO 5 |
+| Jednotky | GPIO 6 | GPIO 13 | GPIO 19 | GPIO 26 |
+| Bzučák | GPIO 21 (1 = zní) | | | |
+
+> **Pozor – SPI:** GPIO 9, 10, 11 jsou piny SPI0. V `config.txt` systému Nerves pro RPi 3 musí být SPI **vypnuté** (`dtparam=spi=off` nebo bez `dtparam=spi=on`), jinak piny nepůjde použít jako výstupy. Ověřit při oživení (kap. 12).
+
+### 2.2 Kód znaků řadiče číslic (z v2)
+
+| Znak | a b c d | Znak | a b c d |
+|---|---|---|---|
+| 0 | 0 0 0 0 | 8 | 1 0 0 0 |
+| 1 | 0 0 0 1 | 9 | 1 0 0 1 |
+| 2 | 0 0 1 0 | A | 1 0 1 0 |
+| 3 | 0 0 1 1 | B | 1 0 1 1 |
+| 4 | 0 1 0 0 | C | 1 1 0 0 |
+| 5 | 0 1 0 1 | D | 1 1 0 1 |
+| 6 | 0 1 1 0 | `-` | 1 1 1 0 |
+| 7 | 0 1 1 1 | prázdno | 1 1 1 1 |
+
+Tabulka i čísla pinů budou v konfiguraci (`config/target.exs`), ne v kódu.
+
+### 2.3 Inicializace řadičů
+
+Jako ve v2: po startu se na všechny tři řadiče pošle kód `8` (inicializační příkaz, současně vizuální kontrola – rozsvítí se `888`) a po **2 s** se zobrazí první skutečný obsah. Pořadí zápisu bitů jednoho znaku je nepodstatné (řadič čte stav vstupů); přechodový stav trvá mikrosekundy.
+
+### 2.4 Bzučák
+
+GPIO 21 spíná bzučák (přes stávající spínací obvod). Software řídí jen zap/vyp; délky tónu a mezery jsou v konfiguraci (kap. 5.3).
+
+## 3. Architektura
+
+### 3.1 Struktura projektu (Nerves „poncho“)
+
+```
+gen3/
+├── docs/                     # návrhy, manuál, prototyp
+├── arclock_core/             # čistá logika závodu – bez Phoenixu i hardwaru
+│   └── lib/arclock/
+│       ├── race/             # stavový automat (funkční jádro)
+│       ├── presets/          # model a validace předvoleb, vestavěné předvolby
+│       ├── persist/          # atomické ukládání stavu a předvoleb
+│       └── hw/               # chování (behaviour) Display, Buzzer + simulace
+├── arclock_ui/               # Phoenix + LiveView (HEEx, CSS z prototypu)
+└── arclock_firmware/         # Nerves projekt: GPIO ovladače, síť, systém
+```
+
+* `arclock_core` a `arclock_ui` se vyvíjejí a testují **na notebooku** (host) se simulovaným displejem a bzučákem.
+* `arclock_firmware` je přidá jako závislosti a doplní skutečné GPIO ovladače, síť a konfiguraci pro Pi.
+
+### 3.2 Strom procesů
+
+```
+Arclock.Supervisor (one_for_one)
+├── Arclock.Persist            # načte/uloží předvolby a pozici (oddíl /data)
+├── Arclock.HW.Display         # GenServer: 3 znaky → GPIO (nebo simulace)
+├── Arclock.HW.Buzzer          # GenServer: přehrávač pípacích vzorů
+├── Arclock.Race.Server        # GenServer: stav závodu + plánování tiků
+├── Phoenix.PubSub             # rozesílání stavu do všech prohlížečů
+└── ArclockWeb.Endpoint        # HTTP + LiveView (port 80)
+(+ na Pi: VintageNet – Wi-Fi AP, DHCP, DNS)
+```
+
+### 3.3 Tok dat
+
+```
+prohlížeč ──phx-click──▶ LiveView ──Race.Server.command/2──▶ Race.Core.handle/3
+                                                                │
+                      ┌─────────────── efekty ──────────────────┤
+                      ▼                    ▼                    ▼
+              HW.Display.show("143")  HW.Buzzer.play(3)   Persist.save(pozice)
+                                                                │
+LiveView (všechny klienty) ◀── PubSub {:race, view_state} ◀─────┘
+```
+
+Jediné místo, kde se mění stav závodu, je `Race.Server`. LiveView nemá vlastní kopii logiky – jen posílá povely a vykresluje `view_state`.
+
+## 4. Logika závodu (funkční jádro)
+
+### 4.1 Funkční jádro + tenký server
+
+`Arclock.Race.Core` je **čistá funkce**:
+
+```elixir
+@spec handle(state, event, now_ms) :: {state, [effect]}
+# event:  {:cmd, :start} | {:cmd, :switch} | {:cmd, :pause} | {:tick, n} | ...
+# effect: {:display, "A 7"} | {:beep, 3} | {:persist, snapshot} | {:schedule_tick, at_ms} | :cancel_ticks
+```
+
+Nemá vedlejší účinky ani hodiny – čas dostává jako parametr. Díky tomu je celá logika testovatelná bez čekání a bez hardwaru (kap. 10). `Race.Server` jen předává události jádru a vykonává efekty.
+
+### 4.2 Stav
+
+Stav odpovídá prototypu (`wireframes.html`, objekt `S`), rozdělený na:
+
+| Část | Obsah |
+|---|---|
+| `presets` | vlastní předvolby + aktivní id pro kvalifikaci / eliminaci / finále |
+| `qual` | `phase` (`:training`/`:qual`), `set`, `period` (0/1 u dvou řad), `done`, `qso` (počet kol rozstřelu), `offer_break` |
+| `elim` | `phase` (`:training`/`:match`), `set` |
+| `fin` | `set`, `starter` (0/1) |
+| `run` | běžící odpočet nebo `nil`: `owner` (`:qual`/`:dost`/`:brk`/`:elim`/`:fin`), `stage` (`:prep`/`:shoot`/`:end`), `remaining_ms`, `deadline` (monotónní čas konce), `prep_len`, `paused`, u finále `cfg`, `active`, `banks`, `shot`, u rozstřelu `so` |
+| `idle_display` | co ukazuje displej v klidu: `:program` / `:blank` / `:dash` |
+| `modal` | `:restart` nebo `nil` |
+
+Pořadí řad (`order/2`): 1 řada → `[AB]`; 2 řady → lichá sada `[AB, CD]`, sudá `[CD, AB]`.
+
+### 4.3 Povely
+
+Povely odpovídají tlačítkům UI (kap. 3 v `navrh_UI.md`). Každý povel jádro **ověří proti stavu** (např. `start` jen bez běžícího odpočtu, `switch` jen ve finále ve stavu `:shoot` a bez pauzy) – neplatný povel se tiše zahodí. Tím jsou ošetřeny dvojité klepnutí i opožděné povely po obnovení spojení.
+
+| Povel | Zdroj | Poznámka |
+|---|---|---|
+| `start_qual`, `start_elim`, `start_fin`, `start_dost(secs)`, `start_brk(min)` | START | spustí nástup (2 pípnutí), u přestávky rovnou minuty |
+| `qual_shootoff`, `elim_shootoff`, `fin_shootoff` | Rozstřel | |
+| `pause` / `resume` | Pauza / Pokračovat | 3 / 1 pípnutí; resume v nástupu = nový celý nástup, 2 pípnutí |
+| `end` | Ukončit sadu / rozstřel / přestávku | v nástupu = zrušení bez posunu pozice; vždy 3 pípnutí |
+| `switch` | PŘEPNOUT | ochrana proti dvojitému klepnutí: ignoruje se do **800 ms** po předchozím přepnutí |
+| `set_position(...)` | Upravit pozici, dialog po restartu | jen bez běžícího odpočtu |
+| `next_qual`, `elim_next_round`, `fin_next_match`, `fin_starter(i)`, `skip_break` | | |
+| `load_preset(id)`, `save_preset(p)`, `delete_preset(id)` | Předvolby | potvrzení dělá UI (3 povolená potvrzení) |
+| `restart_continue`, `restart_fresh` | dialog po restartu | |
+| `test_beep(n)`, `test_display` | Nastavení | |
+| `set_beep(tone_ms, gap_ms)`, `change_pin(new)` | Nastavení | jen ovládající; uloží se hned (kap. 7) |
+
+Všechny povely kromě zadání PINu smí poslat jen **ovládající** relace (kap. 8a). Kontrolu dělá server; sledující LiveView povely vůbec nenabízí, a i kdyby je prohlížeč poslal, zahodí se.
+
+### 4.4 Referenční chování
+
+Přechody stavů, signály a mezní případy jsou přesně popsané v `navrh_UI.md` (kap. 3 a 7) a ověřené v prototypu. Implementace jádra je v podstatě přepis funkcí prototypu (`advance`, `elAdvance`, `tickCd`, `tickFin`, `finNext`, `finSwitch`, `abortPrep`, akce `pause`, …) do Elixiru. Testy jádra (kap. 10) převezmou scénáře, které jsme v prototypu ověřovali.
+
+## 5. Časování
+
+### 5.1 Odpočet bez kumulace zpoždění
+
+Při spuštění fáze se uloží `t0 = System.monotonic_time(:millisecond)` a délka. Tik *n* se plánuje na **absolutní okamžik** `t0 + n × 1000`:
+
+```elixir
+delay = max(0, t0 + n * 1000 - now())
+Process.send_after(self(), {:tick, epoch, n}, delay)
+```
+
+* Zpoždění jednoho tiku (GC, zátěž) se nepřenáší na další – chyba nikdy nepřesáhne jeden tik a nesčítá se.
+* `epoch` se zvýší při každém zrušení/pauze; staré tiky ve frontě se podle něj zahodí.
+* Monotónní hodiny nejsou ovlivněné změnou systémového času (Pi nemá RTC).
+* Očekávaná přesnost: odchylka tiku jednotky ms, za 4 minuty sady nulový drift.
+
+### 5.2 Pauza
+
+Při pauze se uloží zbývající čas v ms (`remaining_ms = deadline − now`), displej ukazuje `ceil(remaining_ms / 1000)`. Pokračování naplánuje nový `deadline = now + remaining_ms` – odpočet pokračuje přesně od zastavené hodnoty, včetně zlomku sekundy. Pauza v nástupu: pokračování spustí nástup znovu celý (`prep_len`).
+
+### 5.3 Bzučák
+
+* Signál = vzor `n × (tón, mezera)`. `HW.Buzzer` ho přehrává **neblokujícně** pomocí `send_after`; jeho proces zůstává volný.
+* **Nový signál okamžitě přeruší** právě znějící (požadavek z `popis_zavodu.md`).
+* Pípnutí začíná ve stejném kroku jádra jako změna displeje (efekty `{:display, …}` a `{:beep, n}` se vykonají hned za sebou, rozdíl v řádu µs).
+* Délka tónu a mezery se nastavuje v **Nastavení** (100–2000 ms, krok 50 ms). Nová hodnota platí **hned** – `HW.Buzzer` si ji přečte při každém dalším signálu – a uloží se na disk (`settings.etf`, kap. 7). Výchozí hodnoty (i při poškozeném souboru): **tón 600 ms, mezera 400 ms** → 3 pípnutí trvají 2,6 s. V2 měla napevno 1 000 / 1 000 ms.
+
+## 6. Webové rozhraní
+
+### 6.1 LiveView
+
+* Jedna `ArclockWeb.ClockLive` se stránkami jako živými komponentami: Závod, Dostřel, Přestávka, Eliminace, Finále, Předvolby, Editor, Nastavení. URL `/zavod`, `/eliminace`, … (live navigation), aby šlo obrazovku obnovit a zůstat na ní.
+* Stav se do LiveView dostává přes `Phoenix.PubSub` (`"race"`): po každé změně a každém tiku server rozešle `view_state` (malá mapa: displej, nadpisy, povolená tlačítka, …). LiveView posílá jen změny (diff) – za sekundu desítky bajtů.
+* **HTML a CSS** se převezmou z prototypu: stejná rozložení, kontejnerové dotazy (mobil < 760 px, tablet 760–1049 px, notebook ≥ 1050 px), stejné velikosti prvků. JavaScript prototypu se nahradí `phx-click` / `phx-change`; vlastní JS bude jen malý hák (hook) pro číselná pole (výběr obsahu po klepnutí, numerická klávesnice).
+* Zrcadlo displeje se vykresluje ze stejného řetězce znaků, který dostává hardware (`"A 7"`, `"143"`, `"---"`, `"   "`) – shoda je zaručená.
+* Zamykání navigace během odpočtu a skrývání nepoužitelných tlačítek vychází z `view_state` – rozhoduje server.
+* Potvrzovací dialogy (jen 3 povolené) přes `data-confirm`.
+
+### 6.2 Spojení
+
+* Nápis **● spojeno** odpovídá stavu WebSocketu LiveView; při výpadku se změní na **● odpojeno** (červeně) a ovládací prvky se zablokují, dokud se spojení neobnoví. Časomíra mezitím běží dál.
+* Po obnovení spojení LiveView načte aktuální stav ze serveru – žádný stav se v prohlížeči neztrácí.
+* Připojit se může více zařízení. Bez PINu jen **sledují**; ovládat může každé zařízení, které zadalo PIN (kap. 8a). Povely se zpracují v pořadí příchodu; validace povelů proti stavu (kap. 4.3) brání konfliktům.
+
+### 6.3 Výkon na Pi 3
+
+Phoenix na Pi 3 obslouží desítky klientů; náš provoz (1–3 klienti, 1 aktualizace/s) je zanedbatelný. Statické soubory (CSS, JS LiveView) se kompilují při sestavení firmwaru (`mix assets.deploy`), bez Node.js na Pi.
+
+## 7. Ukládání a obnovení po výpadku
+
+### 7.1 Co se ukládá
+
+| Soubor | Obsah | Kdy |
+|---|---|---|
+| `/data/arclock/presets.etf` | vlastní předvolby, aktivní id (q, e, f) | při změně předvoleb |
+| `/data/arclock/settings.etf` | délka tónu a mezery, hash PINu, verze PINu | při změně v Nastavení; při startu se načte, při chybě platí výchozí hodnoty (600 / 400 ms, PIN 5678) |
+| `/data/arclock/position.etf` | `qual`, `elim`, `fin`, příznak „závod rozběhnutý“, při běžícím odpočtu informace, *co* běželo (owner, sada) | při každé změně pozice a při startu/konci odpočtu – **ne při každém tiku** |
+
+Formát: `:erlang.term_to_binary` + verze schématu + CRC32. Při chybě CRC nebo neznámé verzi se použijí výchozí hodnoty (vestavěné předvolby).
+
+### 7.2 Atomický zápis
+
+Zápis do `soubor.tmp` → `fsync` → `rename` na cílový název. Při výpadku proudu kdykoli během zápisu zůstane vždy platná buď stará, nebo nová verze. (Erlang neumí `fsync` adresáře; výpadek těsně po přejmenování tak nejhůř vrátí předchozí verzi, nikdy poškozený soubor.) Oddíl `/data` (ext4 nebo F2FS na Nerves) je jediný zapisovaný; systém je jen pro čtení.
+
+Objem zápisů: jednotky kB za závod → opotřebení SD karty zanedbatelné.
+
+### 7.3 Start po výpadku
+
+1. Pi naběhne (Nerves ≈ 10–15 s), řadiče se inicializují (`888`, 2 s).
+2. `Persist` načte předvolby a pozici.
+3. Je-li uložená pozice „rozběhnutá“ (stejná definice jako v prototypu: kvalifikace není na začátku a není dokončená, nebo eliminace/finále mimo výchozí stav): displej `---`, `modal = :restart` → dialog **Závod byl přerušen** s editorem pozice.
+4. Běžel-li v okamžiku výpadku odpočet, pozice ukazuje **sadu, která byla přerušena** (nepočítá se, stejně jako zrušení během nástupu). Rozhodčí ji může opravit.
+5. Jinak se rovnou zobrazí pozice (`A 1`).
+
+Vypínání: jako dosud vytažením ze zásuvky – žádný povel „vypnout“ není potřeba.
+
+## 8. Síť
+
+* **Wi-Fi přístupový bod** přes `VintageNet` + `VintageNetWiFi` (režim AP), SSID **ArcheryClock**, WPA2, adresa **192.168.4.1/24**, vestavěný DHCP server.
+* **Port 80** – adresa v prohlížeči jen `192.168.4.1` (v2 vyžadovala `:4000`).
+* **DNS**: všechny dotazy směřují na 192.168.4.1, takže funguje i jméno `http://casomira` (a telefony nehlásí „síť bez internetu“ tak agresivně). Detekci captive portálu (Android/iOS) obsloužit odpovědí, která síť označí jako bez internetu bez vyskakovacího okna – ověřit na zařízeních.
+* Heslo Wi-Fi lze změnit v Nastavení (ukládá se do `/data`, VintageNet ho persistuje sám).
+* **Dosah:** zkušenost z v2 – před displejem spojení stačí, **za displejem se ztrácí**. Vestavěná anténa Pi 3 je na desce uvnitř plechové skříně, signál prochází jen nekovovým čelním panelem. Řešení viz kap. 8.1.
+
+### 8.1 Dosah Wi-Fi – možnosti
+
+| Řešení | Jak | Výhody | Nevýhody |
+|---|---|---|---|
+| **A. USB Wi-Fi s externí anténou** | USB adaptér s konektorem RP-SMA, anténa na **horní hraně skříně** (průchodka nebo krátký prodlužovací kabel); vestavěná Wi-Fi vypnutá | levné (stovky Kč), všesměrový dosah i za displej, anténa odnímatelná | ovladač čipu musí být v systému Nerves pro RPi 3 – **ověřit před nákupem** (jinak vlastní sestavení systému s ovladačem) |
+| **B. Ethernet + samostatný přístupový bod** | Pi připojené kabelem (port eth0, až 100 m) k malému AP / cestovnímu routeru v režimu AP; AP na skříni nebo u stolku rozhodčího | nejspolehlivější, žádné ovladače, AP lze umístit kamkoli (i ke stolku), venkovní AP odolá počasí | další krabička, napájení (12 V z našeho zdroje přes měnič nebo PoE), kabel na zemi |
+| **C. Nekovové okénko ve skříni** | Pi umístit k horní nebo boční stěně a kus plechu u antény nahradit plastem | skoro zdarma, beze změny softwaru | zlepší jen směr, kam okénko míří; za skříní slabší |
+| Mobil na střelecké čáře | současný provizorní stav | nic nestojí | rozhodčí není u ovladače |
+
+**Rozhodnuto: A** (6. 12. 2026) – odpovídá vašemu záměru a řeší i stání za displejem. Software s tím počítá: rozhraní pro přístupový bod (`wlan0` vestavěná / `wlan1` USB / `eth0` + externí AP) bude volba v konfiguraci firmwaru. Pokud bude stolek rozhodčího daleko (desítky metrů) nebo za překážkou, je **B** nejjistější. Konkrétní USB adaptér vybereme podle čipů podporovaných systémem Nerves pro RPi 3.
+
+## 8a. Přístup – PIN
+
+* Každá nová relace prohlížeče je **sledující**. Ovládat smí jen relace, která zadala správný PIN.
+* **PIN:** 4–8 číslic, výchozí **5678**. Ukládá se v `settings.etf` jako hash (PBKDF2-HMAC-SHA256 se solí) spolu s `pin_version` (číslo verze).
+* **Po správném PINu** server zapíše do podepsané relace Phoenixu (cookie) `{:operator, pin_version}`. LiveView při připojení i po obnovení spojení relaci ověří → rozhodčí nemusí PIN zadávat znovu po výpadku Wi-Fi nebo obnovení stránky.
+* **Změna PINu** zvýší `pin_version` a rozešle se přes PubSub: všechny ostatní ovládající relace se okamžitě přepnou na sledující; zařízení, které PIN změnilo, dostane novou verzi a ovládá dál. **Přestat ovládat** relaci vrátí mezi sledující.
+* **Ochrana proti zkoušení:** po 5 chybných pokusech se zadávání PINu na 30 s zablokuje (celá časomíra, ne jen jedno zařízení – adresy z DHCP se mohou měnit).
+* **Sledující LiveView:** vlastní obrazovky (Závod, Přestávka, Eliminace, Finále) jen se zobrazením – bez ovládacích prvků, bez Předvoleb a Nastavení. Sledující si obrazovku volí sám; nijak tím neovlivní ovládajícího.
+* **Zapomenutý PIN – obnovení na 5678** (schváleno):
+  1. vložit do Pi USB flash disk se souborem `arclock-reset-pin` (prázdný soubor) a časomíru zapnout – při startu se PIN nastaví na výchozí, ostatní nastavení i předvolby zůstanou; nebo
+  2. přes SSH (`ssh 192.168.4.1`, klíč správce) příkazem `Arclock.Settings.reset_pin()`.
+* Heslo Wi-Fi a PIN jsou dvě různé věci: heslo Wi-Fi pustí zařízení do sítě (sledovat), PIN dovolí ovládat.
+
+## 9. Sestavení, instalace a aktualizace
+
+| Úkon | Postup |
+|---|---|
+| Vývoj na notebooku | `cd arclock_ui && mix phx.server` – simulovaný displej a bzučák (displej v okně, pípnutí v logu/prohlížeči) |
+| Sestavení firmwaru | `cd arclock_firmware && MIX_TARGET=rpi3 mix firmware` → `arclock.fw` |
+| První instalace | `mix burn` na SD kartu (nebo `fwup arclock.fw` na jiném počítači) |
+| Aktualizace | po Wi-Fi: `mix upload 192.168.4.1` (SSH s klíčem), nebo znovu `mix burn` |
+| Bezpečnost aktualizace | A/B oddíly firmwaru: nová verze se zapíše do druhého oddílu; když nenaběhne, Pi se vrátí ke staré. Oddíl `/data` (předvolby) zůstává. |
+| Záloha | soubor `arclock.fw` stačí uložit (≈ 30–50 MB); záloha předvoleb = kopie `/data/arclock/presets.etf` přes SSH (volitelně stažení/nahrání v Nastavení) |
+
+Náhradní SD karta = libovolná karta + `mix burn`; odpadá problém s velikostmi karet z v2.
+
+## 10. Testování
+
+| Úroveň | Co | Jak |
+|---|---|---|
+| Jednotkové testy jádra | všechny přechody stavů, signály, mezní případy | ExUnit nad `Race.Core.handle/3` s umělým časem – bez čekání. Scénáře převzaté z ověřování prototypu (kap. 10.1). |
+| Vlastnostní testy | invarianty: displej má vždy 3 znaky z povolené sady; každý konec sady = 3 pípnutí; pozice se nikdy nedostane mimo rozsah předvolby | `StreamData`, náhodné posloupnosti povelů a tiků |
+| Časování | drift odpočtu, přesnost okamžiku pípnutí | test `Race.Server` s injektovanými hodinami; na Pi měření logovaných časů zápisů GPIO (volitelně logický analyzátor na GPIO 21 a jednotkách) |
+| LiveView | obrazovky, povolená tlačítka, zamykání navigace | `Phoenix.LiveViewTest` |
+| Ukládání | výpadek uprostřed zápisu | test s přerušením mezi `write` a `rename`; na Pi opakované vytažení napájení během závodu |
+| Přístup | sledující nevykoná povel; PIN správně/špatně, blokace po 5 chybách, zneplatnění ostatních relací po změně PINu, poškozený `settings.etf` → výchozí hodnoty | `Phoenix.LiveViewTest`, ExUnit |
+| Hardware (oživení) | piny, kódy znaků, bzučák | stránka Nastavení: test displeje (všechny znaky) a bzučáku |
+
+### 10.1 Klíčové scénáře (z ověřování prototypu)
+
+* Kvalifikace se 2 řadami: pořadí `A 1 → C 1 → C 2 → A 2 …`, přechod trénink → kvalifikace (číslování od 1), nabídka přestávky po zadané sadě, dokončení `---`.
+* `1 → 0`: displej `0` a 3 pípnutí ve stejném kroku.
+* Ukončení během nástupu: 3 pípnutí, pozice beze změny, START = tatáž sada s celým nástupem.
+* Pauza ve střelbě: 3 pípnutí, čas stojí, pokračování 1 pípnutí od zastavené hodnoty. Pauza v nástupu: pokračování = celý nástup, 2 pípnutí.
+* Finále jednotlivci: po přepnutí vždy celých 20 s; automatické přepnutí po vypršení bez signálu; PŘEPNOUT po posledním šípu = konec se 3 pípnutími.
+* Finále týmy/mix: banky 120/80 s, přepnutí po polovině šípů, rozstřel 3 šípy / 60 s a 2 šípy / 40 s.
+* Rozstřel po kvalifikaci: libovolný počet kol, prázdný displej mezi koly, krok zpět v Upravit pozici ho zruší.
+* Další kvalifikace: program od začátku s tréninkem.
+* Dostřel: rychlé volby po šípech, maximum = délka sady části závodu, návrat na volající obrazovku, pozice beze změny.
+* Přestávka: minuty → při 120 s 1 pípnutí a sekundy, 60 s 2 pípnutí, 0 3 pípnutí.
+* Restart: obnovení pozice, oprava pozice v dialogu, Začít znovu.
+
+## 11. Nastavení a servis (rozšíření oproti prototypu)
+
+* Test bzučáku (1×/2×/3×) a displeje (všechny znaky) – jako v prototypu.
+* Systém: verze firmwaru, adresa, SSID, počet připojených klientů, doba běhu.
+* Wi-Fi: změna hesla.
+* Bzučák: délka tónu a mezery (kap. 5.3), uložení na disk, výchozí hodnoty.
+* Přístup: změna PINu, přestat ovládat (kap. 8a).
+* Simulace restartu se v produkci **nezobrazuje** (jen v prototypu).
+
+## 12. Postup implementace
+
+1. **Kostra projektu** (poncho), CI s testy na hostu.
+2. **`arclock_core`**: model předvoleb + vestavěné předvolby, `Race.Core` – kvalifikace, pak dostřel, přestávka, eliminace, finále; testy podle kap. 10.1.
+3. **`Race.Server`** s časováním (kap. 5) a simulovaným HW; ukládání (kap. 7).
+4. **`arclock_ui`**: převod HTML/CSS prototypu do HEEx komponent, napojení na PubSub; testy LiveView.
+5. **`arclock_firmware`**: Nerves rpi3, GPIO ovladače, `config.txt` (SPI vypnuté), VintageNet AP + DNS, port 80, výběr a zprovoznění USB Wi-Fi adaptéru s externí anténou, obnovení PINu z USB flash disku.
+6. **Oživení na Pi**: test displeje a bzučáku, měření časování, test výpadku napájení, dosah Wi-Fi v terénu.
+7. **Zkušební provoz** na tréninku, pak závod. SD karta s v2 zůstává jako záloha.
+
+## 13. Rozhodnuto (6. 12. 2026)
+
+1. **Délka pípnutí** se nastavuje v Nastavení, ukládá na disk a platí hned. Výchozí hodnoty a hodnoty při poškozeném souboru: tón 600 ms, mezera 400 ms.
+2. **PIN pro ovládání** (výchozí 5678, měnitelný v Nastavení). Bez PINu jen sledování.
+3. **Inicializace řadičů** (kód `8` + 2 s) se zachová – není jisté, zda ji vyžaduje firmware řadičů; navíc slouží jako kontrola všech segmentů.
+4. **Dosah Wi-Fi:** USB Wi-Fi adaptér s externí odnímatelnou anténou na horní hraně skříně (kap. 8.1, varianta A); vestavěná Wi-Fi vypnutá.
+5. **Zapomenutý PIN** se obnoví na 5678 USB flash diskem se souborem `arclock-reset-pin` (kap. 8a).
+
+## 14. Otevřené otázky
+
+1. Výběr konkrétního USB Wi-Fi adaptéru s konektorem pro externí anténu: čip musí mít ovladač v systému Nerves pro RPi 3 (nebo ho doplníme do vlastního sestavení systému). Ověří se v kroku 5 postupu implementace, před nákupem.

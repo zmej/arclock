@@ -1,0 +1,9 @@
+# Společné
+_build/
+deps/
+_data/
+erl_crash.dump
+*.ez
+*.fw
+.elixir_ls/
+.lexical/

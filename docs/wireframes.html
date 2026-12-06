@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archery Clock gen3 – drátěné modely</title>
+<style>
+  :root {
+    --ink: #111; --mute: #4a4a4a; --line: #999; --soft: #f2f2f2; --bg: #fff;
+    --accent: #1f5fbf; --danger: #b3261e; --led: #ffb000; --led-off: #1c1700;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #e6e6e6; }
+
+  /* ---------- ovládání prototypu (není součást UI) ---------- */
+  #proto { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 12px; background: #fffbe6; border-bottom: 2px dashed #d4b000; font-size: 13px; }
+  #proto b { font-weight: 600; }
+  #proto .grp { display: flex; gap: 4px; align-items: center; }
+  #proto button { font: inherit; padding: 2px 8px; border: 1px solid #b59a00; background: #fff; border-radius: 4px; cursor: pointer; }
+  #proto button.on { background: #d4b000; color: #fff; }
+
+  /* ---------- rám zařízení ---------- */
+  #frame { container-type: inline-size; margin: 10px auto; width: 390px; max-width: calc(100% - 20px); height: calc(100vh - 70px); min-height: 560px; background: var(--bg); border: 2px solid #444; border-radius: 14px; overflow: hidden; }
+  #app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "status" "main" "nav"; }
+  #status { grid-area: status; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--soft); }
+  #main { grid-area: main; overflow-y: auto; overflow-x: hidden; padding: 14px; min-width: 0; }
+  #nav { grid-area: nav; display: flex; border-top: 1px solid var(--line); background: var(--soft); }
+  #nav button { flex: 1; border: 0; background: none; padding: 8px 2px 6px; font: inherit; font-size: 11px; color: var(--mute); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #nav button .ic { font-size: 20px; line-height: 1; }
+  #nav button.on { color: var(--accent); font-weight: 600; }
+  #nav button.locked { opacity: .35; }
+
+  @container (min-width: 760px) {
+    #app { grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "status status" "nav main"; }
+    #nav { flex-direction: column; border-top: 0; border-right: 1px solid var(--line); padding-top: 8px; }
+    #nav button { flex: 0; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 12px 16px; font-size: 15px; }
+    #main { padding: 24px 32px; }
+  }
+  @container (min-width: 1050px) {
+    .wide-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+    #app { grid-template-columns: 250px minmax(0, 1fr) !important; }
+  }
+
+  /* ---------- displej (zrcadlo) ---------- */
+  .mirror { display: inline-flex; flex-direction: column; align-items: center; background: #111; border-radius: 8px; padding: 6px 10px; position: relative; }
+  .mirror .digits { display: flex; gap: 4px; }
+  .mirror .cell { position: relative; width: .62em; font: 700 28px/1 "DejaVu Sans", Arial, sans-serif; font-variant-numeric: tabular-nums; text-align: center; }
+  .mirror .cell i { color: var(--led-off); font-style: normal; }
+  .mirror .cell b { position: absolute; inset: 0; color: var(--led); }
+  .mirror.big { display: flex; width: 100%; padding: 10px 0; border-radius: 10px; }
+  .mirror.big .digits { gap: 2cqi; }
+  .mirror.big .cell { font-size: min(44cqi, 150px); }
+  .mirror .beep { position: absolute; top: -8px; right: -8px; background: var(--danger); color: #fff; border-radius: 12px; padding: 1px 7px; font-size: 12px; font-weight: 700; }
+  .mirror.big .beep { top: 8px; right: 8px; font-size: 16px; padding: 2px 10px; }
+  .mirror-wrap { container-type: inline-size; margin: 6px 0 16px; }
+
+  #status .info { flex: 1; min-width: 0; font-size: 12px; line-height: 1.25; }
+  #status .info .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status .info .s { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status .conn { font-size: 11px; color: #2e7d32; white-space: nowrap; }
+
+  /* ---------- prvky ---------- */
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  h2 { font-size: 15px; margin: 18px 0 8px; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+  .sub { color: var(--mute); margin: 0 0 10px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .row > .grow { flex: 1; }
+  .btn { font: inherit; border: 1.5px solid var(--ink); background: #fff; border-radius: 8px; padding: 10px 14px; cursor: pointer; min-height: 44px; }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.huge { width: 100%; font-size: 26px; font-weight: 800; letter-spacing: .05em; min-height: 84px; margin: 0 0 18px; }
+  .btn.small { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+  .btn.full { width: 100%; }
+  .seg { display: flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; margin: 0 0 14px; }
+  .seg button { flex: 1; font: inherit; border: 0; border-left: 1px solid var(--line); background: #fff; padding: 9px 4px; min-height: 44px; cursor: pointer; }
+  .seg button:first-child { border-left: 0; }
+  .seg button.on { background: var(--ink); color: #fff; font-weight: 600; }
+  .seg button:disabled { opacity: .4; cursor: not-allowed; }
+  .seg.quick button { font-size: 19px; font-weight: 600; min-height: 52px; }
+  .seg button small { display: block; font-size: 11px; opacity: .75; }
+  .card { border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0; background: #fff; }
+  .card.hl { border-color: var(--accent); box-shadow: 0 0 0 2px #1f5fbf22; }
+  .card.pcard { padding: 0; }
+  .pitem .lock { font-size: 1em; margin-right: 4px; }
+  .card.pcard.builtin { background: #efe5cf; border-color: #b8a47a; }
+  .card.pcard.hl { background: #d3e3fa; border-color: var(--accent); border-width: 2px; }
+  .card.pcard.hl .pinfo { color: var(--ink); }
+  .pitem { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; text-align: left; background: none; border: 0; padding: 12px 14px; font: inherit; color: var(--ink); cursor: pointer; min-height: 60px; }
+  .pitem .pname { font-weight: 700; font-size: 17px; }
+  .pitem .pinfo { grid-column: 1; color: var(--mute); font-size: 14px; }
+  .pitem .chev { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 22px; color: var(--accent); }
+  .pbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px 14px; }
+  .pcard:not(.open) .pbtns, .pitem .pfull { display: none; }
+  .card.warn { border-color: #d4b000; background: #fffbe6; }
+  .card .ttl { font-weight: 700; }
+  .muted { color: var(--mute); }
+  .note { font-size: 12px; color: var(--mute); border-left: 3px solid var(--line); padding-left: 8px; margin: 10px 0; }
+  .note.asm { border-color: #d4b000; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; }
+  .kv span:nth-child(odd) { color: var(--mute); }
+  .status-line { text-align: center; font-size: 16px; font-weight: 600; margin: 4px 0; }
+  .status-line:empty { display: none; }
+  .badge { display: inline-block; font-size: 11px; border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 0 6px; margin-left: 6px; vertical-align: middle; }
+  .lock { font-size: 12px; }
+
+  .stepper { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--soft); }
+  .stepper .lbl small { display: block; color: var(--mute); font-size: 12px; }
+  .stepper .ctl { display: flex; align-items: center; gap: 6px; }
+  .stepper .ctl button { width: 44px; height: 44px; font-size: 20px; border: 1.5px solid var(--ink); background: #fff; border-radius: 8px; cursor: pointer; }
+  .stepper .ctl button:disabled { opacity: .3; }
+  .stepper .val { min-width: 56px; text-align: center; font-size: 18px; font-weight: 700; }
+  .numin { width: 88px; height: 44px; font: 700 20px/1 system-ui, sans-serif; text-align: center; border: 1.5px solid var(--ink); border-radius: 8px; -moz-appearance: textfield; }
+  .numin::-webkit-outer-spin-button, .numin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .err { color: var(--danger); font-size: 14px; min-height: 20px; margin: 6px 0 10px; }
+  input[type=text] { font: inherit; width: 100%; padding: 10px; border: 1.5px solid var(--ink); border-radius: 8px; }
+
+  .pos { border: 1.5px dashed var(--ink); border-radius: 10px; padding: 8px 12px; margin-top: 8px; }
+  .pos .prow { display: grid; grid-template-columns: 80px 44px 1fr 44px; align-items: center; gap: 6px; margin: 6px 0; }
+  .pos .prow button { height: 44px; font-size: 18px; border: 1.5px solid var(--ink); background: #fff; border-radius: 8px; cursor: pointer; }
+  .pos .prow button:disabled { opacity: .3; }
+  .pos .prow .v { text-align: center; font-weight: 700; }
+  .pos .prow .shift-seg { grid-column: 2 / 5; margin: 0; }
+  .pos .prow .shift-seg button { border-radius: 0; border: 0; border-left: 1px solid var(--line); height: 44px; font-weight: 700; }
+  .pos .prow .shift-seg button:first-child { border-left: 0; }
+  .pos .prow .shift-seg button.on { background: var(--ink); color: #fff; }
+  .toggle { width: 100%; text-align: left; background: none; border: 0; font: inherit; padding: 10px 0; cursor: pointer; color: var(--accent); font-weight: 600; }
+  .toggle:disabled { color: var(--mute); cursor: not-allowed; }
+  .toggle.pos-toggle { margin-top: 28px; padding: 14px 4px; min-height: 56px; font-size: 19px; border-top: 1px solid var(--line); }
+
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .side { border: 1.5px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; }
+  .side.act { border: 3px solid var(--accent); }
+  .side .nm { font-size: 12px; color: var(--mute); text-transform: uppercase; }
+  .side .tm { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .side .ar { font-size: 13px; }
+
+  .order { font: 13px/1.5 "DejaVu Sans Mono", monospace; background: var(--soft); border-radius: 8px; padding: 8px 10px; }
+
+  #modal:empty { display: none; }
+  #status .conn { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .role { font: 600 11px/1 system-ui, sans-serif; padding: 4px 7px; border-radius: 12px; border: 1.5px solid #8a6d00; background: #fff3c4; color: #5a4600; cursor: pointer; white-space: nowrap; }
+  .role.op { border-color: #2e7d32; background: #e6f4e7; color: #1b5e20; }
+  #app.viewer #main button:not(.vo), #app.viewer #main .seg, #app.viewer #main .pos, #app.viewer #main .stepper,
+  #app.viewer #main input, #app.viewer #main .err, #app.viewer #main .note, #app.viewer #main h2 { display: none !important; }
+  .viewer-bar { margin-top: 22px; border: 2px dashed #8a6d00; background: #fffbe6; border-radius: 10px; padding: 12px; }
+  .viewer-bar .ttl { font-weight: 700; }
+  .viewer-bar .muted { margin: 4px 0 12px; }
+  .pinbox { text-align: center; max-width: 380px !important; }
+  .pindots { display: flex; justify-content: center; gap: 14px; margin: 14px 0 6px; }
+  .pindots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); }
+  .pindots span.on { background: var(--ink); }
+  .pinbox .err { min-height: 22px; }
+  .pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0 16px; }
+  .pinpad button { min-height: 62px; font: 700 26px/1 system-ui, sans-serif; border: 2px solid var(--ink); border-radius: 12px; background: #fff; cursor: pointer; }
+  .pinpad button.ok { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pinpad button:disabled { opacity: .35; }
+  .pinform { display: flex; gap: 14px; flex-wrap: wrap; }
+  .pinform label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .pinin { width: 150px !important; letter-spacing: 6px; }
+  #modal { position: fixed; inset: 0; background: #0006; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  #modal .box { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; max-height: 90vh; overflow: auto; }
+  #toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: 1; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px; align-items: start; }
+
+  /* ---------- tablet a notebook: venku na slunci, vratký stolek → vše velké a kontrastní ---------- */
+  @container (min-width: 760px) {
+    .card.pcard { padding: 0; }
+    .pitem { padding: 18px 20px; min-height: 90px; }
+    .pitem .pname { font-size: 24px; }
+    .pitem .pinfo { font-size: 20px; color: var(--ink); }
+    .pitem .chev { font-size: 32px; }
+    .pbtns { gap: 14px; padding: 0 20px 20px; }
+    #app { grid-template-columns: 210px minmax(0, 1fr); }
+    #status { padding: 10px 20px; gap: 18px; border-bottom-width: 2px; }
+    #status .mirror .cell { font-size: 42px; }
+    #status .info .t { font-size: 22px; }
+    #status .info .s { font-size: 18px; color: var(--ink); }
+    #status .conn { font-size: 18px; }
+    .role { font-size: 17px; padding: 7px 12px; border-radius: 16px; border-width: 2px; }
+    .viewer-bar { padding: 18px 20px; }
+    .viewer-bar .ttl { font-size: 24px; }
+    .pinbox { max-width: 460px !important; }
+    .pinpad button { min-height: 80px; font-size: 34px; }
+    .pinform label { font-size: 20px; }
+    #nav { border-right-width: 2px; }
+    #nav button { font-size: 22px; padding: 20px 22px; color: var(--ink); border-left: 6px solid transparent; }
+    #nav button .ic { font-size: 30px; }
+    #nav button.on { background: #fff; border-left-color: var(--accent); }
+    #main { padding: 28px 36px; font-size: 20px; }
+    .cols { gap: 0 36px; }
+    h1 { font-size: 36px; margin-bottom: 4px; }
+    h2 { font-size: 20px; margin: 26px 0 12px; color: var(--ink); }
+    .sub { font-size: 24px; color: var(--ink); margin-bottom: 18px; }
+    .row { gap: 22px; }
+    .btn { font-size: 24px; min-height: 76px; padding: 14px 22px; border-width: 2.5px; border-radius: 12px; }
+    .btn.huge { font-size: 44px; min-height: 140px; margin-bottom: 26px; }
+    .row .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+    .btn.small { font-size: 19px; min-height: 56px; padding: 8px 16px; }
+    .seg { border-width: 2.5px; border-radius: 12px; margin-bottom: 22px; }
+    .seg button { font-size: 24px; min-height: 72px; }
+    .seg.quick button { font-size: 32px; min-height: 88px; font-weight: 700; }
+    .card { padding: 18px 20px; border-width: 2px; }
+    .card .ttl { font-size: 24px; }
+    .card .muted { font-size: 18px !important; color: var(--ink); }
+    .badge { font-size: 15px; padding: 1px 8px; }
+    .lock { font-size: 18px; }
+    .note { font-size: 18px; color: var(--ink); border-left-width: 5px; padding-left: 12px; }
+    .status-line { font-size: 30px; margin: 8px 0; }
+    .stepper { padding: 14px 0; }
+    .stepper .lbl { font-size: 22px; }
+    .stepper .lbl small { font-size: 17px; color: var(--ink); }
+    .stepper .ctl { gap: 12px; }
+    .stepper .ctl button { width: 72px; height: 72px; font-size: 32px; border-width: 2.5px; border-radius: 12px; }
+    .stepper .val { font-size: 30px; min-width: 80px; }
+    .numin { width: 140px; height: 72px; font-size: 34px; border-width: 2.5px; border-radius: 12px; }
+    .err { font-size: 20px; }
+    input[type=text] { font-size: 24px; padding: 16px; border-width: 2.5px; border-radius: 12px; }
+    .pos { padding: 14px 18px; border-width: 2.5px; }
+    .pos .prow { grid-template-columns: 130px 72px 1fr 72px; gap: 12px; margin: 12px 0; }
+    .pos .prow span:first-child { font-size: 22px; }
+    .pos .prow button { height: 72px; font-size: 30px; border-width: 2.5px; border-radius: 12px; }
+    .pos .prow .v { font-size: 28px; }
+    .pos .prow .shift-seg button { height: 72px; font-size: 28px; }
+    .toggle { font-size: 24px; }
+    .toggle.pos-toggle { font-size: 28px; min-height: 80px; margin-top: 32px; }
+    .sides { gap: 18px; margin: 16px 0; }
+    .side { padding: 14px; border-width: 2px; }
+    .side.act { border-width: 6px; }
+    .side .nm { font-size: 20px; color: var(--ink); }
+    .side .tm { font-size: 60px; }
+    .side .ar { font-size: 22px; }
+    .order { font-size: 20px; }
+    .mirror.big .cell { font-size: min(44cqi, 320px); }
+    .mirror.big .beep { font-size: 24px; padding: 4px 14px; }
+  }
+  /* ---------- jen tablet (760–1049 px): menší prvky, méně posouvání; dotykový cíl min. 56 px a mezery min. 14 px ---------- */
+  @container (min-width: 760px) and (max-width: 1049px) {
+    #app { grid-template-columns: 180px minmax(0, 1fr); }
+    #status { padding: 8px 18px; }
+    #status .mirror .cell { font-size: 34px; }
+    #nav button { font-size: 19px; padding: 14px 16px; }
+    #nav button .ic { font-size: 24px; }
+    #main { padding: 18px 26px; font-size: 18px; }
+    h1 { font-size: 28px; }
+    h2 { margin: 18px 0 10px; }
+    .sub { font-size: 20px; margin-bottom: 12px; }
+    .row { gap: 16px; }
+    .btn { font-size: 21px; min-height: 58px; padding: 10px 18px; }
+    .btn.huge { font-size: 34px; min-height: 96px; margin-bottom: 18px; }
+    .row[style*="margin-top:18px"] { margin-top: 14px !important; }
+    .seg { margin-bottom: 16px; }
+    .seg button { font-size: 21px; min-height: 58px; }
+    .seg.quick button { font-size: 26px; min-height: 66px; }
+    .card { padding: 14px 16px; margin: 8px 0; }
+    .card .ttl { font-size: 21px; }
+    .status-line { font-size: 24px; margin: 4px 0; }
+    .stepper { padding: 8px 0; }
+    .stepper .lbl { font-size: 20px; }
+    .stepper .ctl button { width: 58px; height: 58px; font-size: 28px; }
+    .stepper .val { font-size: 26px; min-width: 70px; }
+    .numin { width: 120px; height: 58px; font-size: 28px; }
+    input[type=text] { font-size: 21px; padding: 12px; }
+    .pos { padding: 10px 16px; }
+    .pos .prow { grid-template-columns: 110px 58px 1fr 58px; gap: 14px; margin: 16px 0; }
+    .pos .prow span:first-child { font-size: 20px; }
+    .pos .prow button, .pos .prow .shift-seg button { height: 58px; font-size: 24px; }
+    .pos .prow .v { font-size: 24px; }
+    .toggle.pos-toggle { font-size: 24px; min-height: 58px; margin-top: 18px; }
+    .sides { gap: 16px; margin: 12px 0; }
+    .side { padding: 10px; }
+    .side .tm { font-size: 46px; }
+    .side .ar { font-size: 19px; }
+    .mirror.big .cell { font-size: min(32cqi, 220px); }
+    .pitem { padding: 12px 18px; min-height: 64px; }
+    .pitem .pname { font-size: 21px; }
+    .pitem .pinfo { font-size: 18px; }
+    .pbtns { gap: 14px; padding: 0 18px 16px; }
+    .note { font-size: 17px; }
+  }
+
+  /* ---------- notebook: seznam předvoleb s úplným souhrnem a tlačítky bez rozbalování ---------- */
+  @container (min-width: 1050px) {
+    .cols { grid-template-columns: 1fr; }
+    .card.pcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .pitem { cursor: default; pointer-events: none; grid-template-columns: 1fr; min-height: 0; }
+    .pitem .pinfo, .pitem .chev { display: none; }
+    .pitem .pfull { display: block; font-size: 20px; color: var(--ink); }
+    .pcard:not(.open) .pbtns, .pbtns { display: grid; grid-template-columns: repeat(4, auto); padding: 14px 20px 14px 0; }
+    .pbtns .btn { min-height: 64px; font-size: 20px; padding: 8px 6px; }
+    .pcard:not(.open) .pbtns, .pbtns { grid-template-columns: repeat(4, 124px); gap: 10px; }
+    .pbtns .b-load { grid-column: 1; } .pbtns .b-edit { grid-column: 2; } .pbtns .b-dup { grid-column: 3; } .pbtns .b-del { grid-column: 4; }
+  }
+</style>
+</head>
+<body>
+
+<div id="proto">
+  <b>Prototyp – drátěné modely</b>
+  <span class="grp">Náhled:
+    <button data-w="390">Mobil</button><button data-w="820">Tablet</button><button data-w="1280">Notebook</button><button data-w="0">Celá šířka</button>
+  </span>
+  <span class="grp">Rychlost času:
+    <button data-sp="1">1×</button><button data-sp="5">5×</button><button data-sp="20">20×</button>
+  </span>
+  <span class="grp"><button id="snd">Zvuk: vyp</button></span>
+  <span class="grp"><button id="rst">Smazat uložená data</button></span>
+</div>
+
+<div id="frame">
+  <div id="app">
+    <div id="status"></div>
+    <div id="main"></div>
+    <nav id="nav"></nav>
+  </div>
+</div>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Data
+   ===================================================================== */
+const BASE = { kind: "q", shifts: 1, spa: 30, apset: 6, tSets: 3, qSets: 12, brk: 6, prep: 10 };
+// Eliminace: sada = šípů v sadě × sekund na šíp, rozstřel = šípů v rozstřelu × sekund na šíp.
+// Rozstřel: jednotlivci vždy 1 šíp, družstva tolik šípů, kolik má družstvo členů (není v předvolbě).
+const SO_ARROWS = { ind: 1, team: 3, mix: 2 };
+const soArrows = p => SO_ARROWS[p.cat];
+const E_DEF = { ind: { apset: 3, spa: 30 }, team: { apset: 6, spa: 20 }, mix: { apset: 4, spa: 20 } };
+const E_BASE = Object.assign({ kind: "e", cat: "ind", tSets: 2, prep: 10 }, E_DEF.ind);
+// Finále (střídavá střelba): šípů v sadě = šípů jedné strany. Jednotlivci: na každý šíp „sekund na šíp“.
+// Týmy/mix: banka = šípů × sekund na šíp, přepnutí po polovině šípů; rozstřel = jen první polovina.
+const F_DEF = { ind: { apset: 3, spa: 20 }, team: { apset: 6, spa: 20 }, mix: { apset: 4, spa: 20 } };
+const F_BASE = Object.assign({ kind: "f", cat: "ind", prep: 10 }, F_DEF.ind);
+const DEFS = { e: E_DEF, f: F_DEF };
+const BUILTIN = [
+  Object.assign({}, BASE, { id: "terc", name: "Kvalifikace – terčová", builtin: true }),
+  Object.assign({}, BASE, { id: "hala", name: "Kvalifikace – halová", builtin: true, apset: 3, qSets: 20, brk: 10 }),
+  Object.assign({}, E_BASE, { id: "e-ind", name: "Eliminace – jednotlivci", builtin: true }),
+  Object.assign({}, E_BASE, E_DEF.team, { cat: "team", id: "e-team", name: "Eliminace – týmy", builtin: true }),
+  Object.assign({}, E_BASE, E_DEF.mix, { cat: "mix", id: "e-mix", name: "Eliminace – mix týmy", builtin: true }),
+  Object.assign({}, F_BASE, { id: "f-ind", name: "Finále – jednotlivci", builtin: true }),
+  Object.assign({}, F_BASE, F_DEF.team, { cat: "team", id: "f-team", name: "Finále – týmy", builtin: true }),
+  Object.assign({}, F_BASE, F_DEF.mix, { cat: "mix", id: "f-mix", name: "Finále – mix týmy", builtin: true }),
+];
+const CAT = { ind: "Jednotlivci", team: "Týmy", mix: "Mix týmy" };
+const FIELDS = [ // editor předvolby
+  ["spa", "Sekund na šíp", "", 5, 1, 300],
+  ["apset", "Šípů v sadě", "", 1, 1, 12],
+  ["tSets", "Tréninkových sad před kvalifikací", "0 = bez tréninku", 1, 0, 10],
+  ["qSets", "Kvalifikačních sad", "", 1, 1, 40],
+  ["brk", "Nabídnout přestávku po sadě", "0 = nenabízet", 1, 0, 40],
+  ["prep", "Doba nástupu [s]", "", 1, 5, 30],
+];
+const F_FIELDS = [
+  ["spa", "Sekund na šíp", "", 5, 1, 300],
+  ["apset", "Šípů v sadě", "na jednu stranu", 1, 1, 12],
+  ["prep", "Doba nástupu [s]", "", 1, 5, 30],
+];
+const E_FIELDS = [
+  ["spa", "Sekund na šíp", "", 5, 1, 300],
+  ["apset", "Šípů v sadě", "", 1, 1, 12],
+  ["tSets", "Tréninkových sad", "0 = bez tréninku", 1, 0, 10],
+  ["prep", "Doba nástupu [s]", "", 1, 5, 30],
+];
+
+const stored = JSON.parse(localStorage.getItem("ac3-wf") || "null");
+const S = {
+  presets: stored ? stored.presets : [],
+  activeId: stored ? stored.activeId : "terc",
+  activeE: stored && stored.activeE ? stored.activeE : "e-ind",
+  activeF: stored && stored.activeF ? stored.activeF : "f-ind",
+  phase: "T", set: 1, period: 0, done: false, qso: 0,
+  screen: "zavod", run: null, idle: "program", beep: null, offerBreak: false, modal: null,
+  speed: 1, sound: false, posOpen: false, edit: null, override: null,
+  dost: { secs: 60, from: "zavod", ended: false },
+  brk: { min: 15, ended: false },
+  el: { phase: "T", set: 1, posOpen: false },
+  fi: { starter: 0, set: 1 },
+};
+// Nastavení časomíry (na Pi soubor na disku); poškozený soubor → výchozí hodnoty.
+const SET_DEF = { pin: "5678", tone: 600, gap: 400 };
+function loadSettings() {
+  try {
+    const v = JSON.parse(localStorage.getItem("ac3-set"));
+    if (v && /^\d{4,8}$/.test(v.pin) && v.tone >= 100 && v.tone <= 2000 && v.gap >= 100 && v.gap <= 2000) return v;
+  } catch (e) { }
+  return Object.assign({}, SET_DEF);
+}
+S.cfg = loadSettings();
+const saveSettings = () => localStorage.setItem("ac3-set", JSON.stringify(S.cfg));
+// Role tohoto zařízení: ovládání jen po zadání PINu (na Pi podepsaný token v relaci, neplatný po změně PINu).
+S.operator = localStorage.getItem("ac3-op") === S.cfg.pin;
+S.pinIn = { v: "", err: "", fails: 0, lockUntil: 0 };
+S.pinNew = { a: "", b: "" };
+const all = () => BUILTIN.concat(S.presets);
+S.presets.forEach(p => { if (!p.kind) p.kind = "q"; });
+const P = () => all().find(p => p.id === S.activeId && p.kind === "q") || BUILTIN[0];
+const E = () => all().find(p => p.id === S.activeE && p.kind === "e") || BUILTIN[2];
+const F = () => all().find(p => p.id === S.activeF && p.kind === "f") || BUILTIN[5];
+const ACTIVE_KEY = { q: "activeId", e: "activeE", f: "activeF" };
+const save = () => localStorage.setItem("ac3-wf", JSON.stringify({ presets: S.presets, activeId: S.activeId, activeE: S.activeE, activeF: S.activeF }));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+/* =====================================================================
+   Program kvalifikace
+   ===================================================================== */
+function resetProgram() { S.phase = P().tSets > 0 ? "T" : "Q"; S.set = 1; S.period = 0; S.done = false; S.qso = 0; S.offerBreak = false; S.idle = "program"; }
+function order(set) { return P().shifts === 1 ? ["AB"] : (set % 2 ? ["AB", "CD"] : ["CD", "AB"]); }
+function maxSet(ph) { return ph === "T" ? P().tSets : P().qSets; }
+function curShift() { return order(S.set)[S.period]; }
+function posDisp() { return S.done ? (S.qso ? "   " : "---") : curShift()[0] + String(S.set).padStart(2, " "); }
+function phaseName(ph) { return ph === "T" ? "Trénink" : "Kvalifikace"; }
+function posText() {
+  if (S.done) return S.qso || (S.run && S.run.so) ? `Rozstřel na 1 šíp · kolo ${S.qso + (S.run && S.run.so ? 1 : 0)}` : "Kvalifikace dokončena";
+  let t = `${phaseName(S.phase)} · sada ${S.set}`;
+  if (P().shifts === 2) t += ` · řada ${curShift()}`;
+  return t;
+}
+// Ponechá zvolenou řadu i po změně sady: perioda se dopočítá z (sada, řada).
+function keepShift(sh) { const i = order(S.set).indexOf(sh); S.period = i < 0 ? 0 : i; }
+function advance() {
+  const p = P();
+  if (S.period + 1 < order(S.set).length) { S.period++; return; }
+  S.period = 0;
+  const finished = S.set;
+  if (S.phase === "T") {
+    if (S.set >= p.tSets) { S.phase = "Q"; S.set = 1; } else S.set++;
+  } else if (S.set >= p.qSets) S.done = true;
+  else { S.set++; if (p.brk && finished === p.brk) S.offerBreak = true; }
+  S.idle = "program";
+}
+
+/* =====================================================================
+   Program eliminace
+   ===================================================================== */
+function resetElim() { S.el.phase = E().tSets > 0 ? "T" : "M"; S.el.set = 1; }
+function elPhaseName(ph) { return ph === "T" ? "Trénink" : "Zápasy"; }
+function elPosText() { return `${elPhaseName(S.el.phase)} · sada ${S.el.set}`; }
+function elAdvance() {
+  const e = S.el;
+  if (e.phase === "T" && e.set >= E().tSets) { e.phase = "M"; e.set = 1; } else e.set++;
+  S.idle = "blank";
+}
+
+/* =====================================================================
+   Odpočty
+   ===================================================================== */
+let iv = null;
+function resync() { clearInterval(iv); iv = setInterval(tick, 1000 / S.speed); }
+function tick() {
+  const r = S.run;
+  if (!r || r.paused) return;
+  ({ zavod: tickCd, dost: tickCd, elim: tickCd, brk: tickBrk, fin: tickFin })[r.owner](r);
+  render();
+}
+function startCd(owner, secs, onEnd, prep = P().prep, extra = {}) {
+  S.run = Object.assign({ owner, stage: "prep", rem: prep, prepLen: prep, secs, onEnd, paused: false }, extra);
+  beep(2); resync(); render();
+}
+function tickCd(r) {
+  if (r.stage === "end") { S.run = null; r.onEnd(); return; }
+  r.rem--;
+  if (r.stage === "prep" && r.rem === 0) { r.stage = "shoot"; r.rem = r.secs; beep(1); return; }
+  if (r.stage === "shoot" && r.rem === 0) { beep(3); r.stage = "end"; } // 3 pípnutí přesně při změně 1 → 0
+}
+// Ukončení během nástupu = zrušení se 3 pípnutími: pozice se neposouvá, START spustí tutéž sadu znovu i s celým nástupem.
+function abortPrep(r) {
+  S.run = null; beep(3); // každý konec sady (i zrušení během nástupu) = 3 pípnutí
+  S.idle = { zavod: "program", elim: "blank", fin: "blank", dost: "dash" }[r.owner];
+  render();
+}
+function endCd() {
+  const r = S.run;
+  if (r.stage === "prep") return abortPrep(r);
+  S.run = null; beep(3); r.onEnd(); render();
+}
+function tickBrk(r) {
+  if (r.stage === "end") { S.run = null; S.brk.ended = true; S.idle = "program"; return; }
+  r.rem--;
+  if (r.rem === 120) beep(1); else if (r.rem === 60) beep(2);
+  else if (r.rem === 0) { beep(3); r.stage = "end"; }
+}
+function finCfg(so) {
+  const f = F(), n = so ? soArrows(f) : f.apset;
+  if (f.cat === "ind") return { reset: true, time: f.spa, arrows: n, chunk: 1 };
+  return { reset: false, time: n * f.spa, arrows: n, chunk: so ? n : Math.ceil(n / 2) };
+}
+function startFin(so) {
+  const cfg = finCfg(so);
+  S.run = { owner: "fin", so, stage: "prep", rem: F().prep, prepLen: F().prep, cfg, active: S.fi.starter, banks: [cfg.time, cfg.time], shot: [0, 0], paused: false };
+  beep(2); resync(); render();
+}
+function tickFin(r) {
+  if (r.stage === "end") { S.run = null; S.idle = "blank"; if (!r.so) S.fi.set++; return; }
+  r.rem--;
+  if (r.stage === "prep") { if (r.rem === 0) { r.stage = "shoot"; r.rem = r.banks[r.active]; beep(1); } return; }
+  r.banks[r.active] = r.rem;
+  if (r.rem === 0) { // vypršel čas → šíp/šípy propadají, automatické přepnutí bez signálu
+    r.shot[r.active] = r.cfg.reset ? r.shot[r.active] + 1 : r.cfg.arrows;
+    finNext(r);
+  }
+}
+function finNext(r) {
+  const a = r.cfg.arrows;
+  if (r.shot[0] >= a && r.shot[1] >= a) { beep(3); r.stage = "end"; r.rem = 0; return; }
+  const o = 1 - r.active;
+  if (r.shot[o] < a) r.active = o;
+  if (r.cfg.reset) r.banks[r.active] = r.cfg.time;
+  r.rem = r.banks[r.active];
+}
+function finSwitch() {
+  const r = S.run;
+  if (!r || r.stage !== "shoot") return;
+  r.shot[r.active] = Math.min(r.cfg.arrows, r.shot[r.active] + r.cfg.chunk);
+  finNext(r); resync(); render();
+}
+// Sada v části závodu, ze které byl dostřel vyvolán: počet šípů a celkový čas.
+function dostSet() {
+  const p = P();
+  if (S.dost.from === "eliminace") { const e = E(); return { n: e.apset, total: e.apset * e.spa }; }
+  return { n: p.apset, total: p.spa * p.apset };
+}
+// Maximum dostřelu = délka celé sady.
+function dostMax() { return dostSet().total; }
+// Rychlé volby: 1 … n šípů × čas na šíp.
+function dostQuick() { const { n, total } = dostSet(); return Array.from({ length: n }, (_, i) => ({ k: i + 1, v: Math.round(total * (i + 1) / n) })); }
+const BRK_MAX = 999; // displej má 3 místa
+function brkOk() { const v = S.brk.min; return Number.isInteger(v) && v >= 1 && v <= BRK_MAX; }
+function dostOk() { const v = S.dost.secs; return Number.isInteger(v) && v >= 1 && v <= dostMax(); }
+
+/* =====================================================================
+   Displej a zvuk
+   ===================================================================== */
+const num = n => String(n).padStart(3, " ");
+function display() {
+  if (S.override) return S.override;
+  const r = S.run;
+  if (r) {
+    if (r.owner === "brk") return r.rem > 120 ? num(Math.ceil(r.rem / 60)) : num(r.rem);
+    return num(r.rem);
+  }
+  if (S.modal === "restart") return "---";
+  return { program: posDisp(), blank: "   ", dash: "---" }[S.idle];
+}
+let actx = null;
+function beep(n) {
+  const dur = n * (S.cfg.tone + S.cfg.gap) / S.speed;
+  S.beep = { n, t: Date.now(), dur };
+  setTimeout(render, dur + 100);
+  if (!S.sound) return;
+  actx = actx || new AudioContext();
+  const on = S.cfg.tone / 1000 / S.speed, off = S.cfg.gap / 1000 / S.speed;
+  for (let i = 0; i < n; i++) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime + i * (on + off);
+    o.start(t); o.stop(t + on);
+  }
+}
+function mirror(big) {
+  const d = display();
+  const cells = [...d].map(c => `<span class="cell"><i>8</i><b>${c === " " ? "" : esc(c)}</b></span>`).join("");
+  const b = S.beep && Date.now() - S.beep.t < S.beep.dur ? `<span class="beep">♪×${S.beep.n}</span>` : "";
+  return `<div class="mirror${big ? " big" : ""}"><div class="digits">${cells}</div>${b}</div>`;
+}
+
+/* =====================================================================
+   Navigace
+   ===================================================================== */
+const NAV = [
+  ["zavod", "◎", "Závod"], ["prestavka", "☕", "Přestávka"], ["eliminace", "⚔", "Eliminace"],
+  ["finale", "🏆", "Finále"], ["predvolby", "☰", "Předvolby"], ["nastaveni", "⚙", "Nastavení"],
+];
+const OWNER_SCREEN = { zavod: "zavod", dost: "dostrel", brk: "prestavka", elim: "eliminace", fin: "finale" };
+function go(scr) {
+  if (S.run && OWNER_SCREEN[S.run.owner] !== scr) { toast("Nejdřív ukonči běžící odpočet."); return; }
+  S.screen = scr;
+  if (!S.run) {
+    if (scr === "zavod") S.idle = "program";
+    if (scr === "eliminace" || scr === "finale") S.idle = "blank";
+    if (scr === "dostrel") { S.idle = "dash"; S.dost.ended = false; }
+    if (scr === "prestavka") S.brk.ended = false;
+  }
+  document.getElementById("main").scrollTop = 0;
+  render();
+}
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 2000); }
+
+/* =====================================================================
+   Obrazovky
+   ===================================================================== */
+function runButtons(endLabel) {
+  const r = S.run;
+  return `<div class="row" style="margin-bottom:18px"><button class="btn grow" data-act="pause">${r.paused ? "▶ Pokračovat" : "⏸ Pauza"}</button>
+    <button class="btn danger grow" data-act="endcd">■ ${endLabel}</button></div>`;
+}
+function stageText() {
+  const r = S.run; if (!r) return "";
+  const st = { prep: "Nástup", shoot: "Střelba", end: "Konec sady" }[r.stage];
+  return (r.paused ? "POZASTAVENO – " : "") + st;
+}
+function posEditor() {
+  const p = P(), two = p.shifts === 2, dis = S.run ? "disabled" : "";
+  return `<div class="pos">
+    <div class="prow"><span>Fáze</span><button data-act="pos-ph" ${dis || (p.tSets === 0 ? "disabled" : "")}>◀</button><span class="v">${phaseName(S.phase)}</span><button data-act="pos-ph" ${dis || (p.tSets === 0 ? "disabled" : "")}>▶</button></div>
+    <div class="prow"><span>Sada</span><button data-act="pos-set" data-d="-1" ${dis}>◀</button><span class="v">${S.done ? "hotovo" : S.set}</span><button data-act="pos-set" data-d="1" ${dis}>▶</button></div>
+    ${two ? `<div class="prow"><span>Řada</span><div class="seg shift-seg">${["AB", "CD"].map(x => `<button class="${!S.done && curShift() === x ? "on" : ""}" data-act="pos-shift" data-v="${x}" ${dis || (S.done ? "disabled" : "")}>${x}</button>`).join("")}</div></div>` : ""}
+  </div>`;
+}
+function scrZavod() {
+  const p = P(), r = S.run && S.run.owner === "zavod" ? S.run : null;
+  const so = S.done && (S.qso || (r && r.so));
+  let h = `<h1>${so ? "Rozstřel" : S.done ? "Kvalifikace dokončena" : phaseName(S.phase)}</h1><p class="sub">${esc(posText())}</p>
+    <div class="wide-2"><div><div class="mirror-wrap">${mirror(true)}</div>
+    <div class="status-line">${r ? stageText() : ""}</div></div><div>`;
+  if (S.offerBreak && !r) h += `<div class="card warn"><div class="ttl">Po ${p.brk}. sadě je naplánovaná přestávka</div>
+    <div class="row" style="margin-top:18px"><button class="btn primary grow" data-act="gobrk">Nastavit přestávku</button><button class="btn grow" data-act="skipbrk">Přeskočit</button></div></div>`;
+  if (r) h += runButtons(r.so ? "Ukončit rozstřel" : "Ukončit sadu");
+  else if (!S.done) h += `<button class="btn primary huge" data-act="startq">START</button>`;
+  h += `<div class="row" style="margin-top:18px"><button class="btn grow" data-act="dost" ${S.run ? "disabled" : ""}>↺ Dostřel</button></div>
+    <div class="row" style="margin-top:18px"><button class="btn grow" data-act="qso" ${S.run || !S.done ? "disabled" : ""}>Rozstřel</button></div>`;
+  if (S.done && !r) h += `<div class="row" style="margin-top:18px"><button class="btn grow" data-act="go" data-s="eliminace">Eliminace</button><button class="btn grow" data-act="go" data-s="finale">Finále</button></div>
+    <div class="row" style="margin-top:18px"><button class="btn grow" data-act="nextq">Další kvalifikace</button></div>`;
+  h += `<button class="toggle pos-toggle" data-act="postog" ${S.run ? "disabled" : ""}>${S.posOpen ? "▾" : "▸"} Upravit pozici</button>
+    ${S.posOpen && !S.run ? posEditor() : ""}
+    <p class="note">Předvolba: <b>${esc(p.name)}</b> · ${summary(p, false)}</p></div></div>`;
+  return h;
+}
+function scrDostrel() {
+  const r = S.run && S.run.owner === "dost" ? S.run : null, d = S.dost;
+  const from = { zavod: "Závod", eliminace: "Eliminace", finale: "Finále" }[d.from];
+  let h = `<h1>Dostřel</h1><p class="sub">Vyvoláno z: ${from}. Pozice programu se nemění.</p>
+    <div class="wide-2"><div><div class="mirror-wrap">${mirror(true)}</div><div class="status-line">${r ? stageText() : ""}</div></div><div>`;
+  if (r) h += runButtons("Ukončit dostřel");
+  else if (d.ended) h += `<div class="card"><div class="ttl">Dostřel skončil</div></div>
+      <div class="row"><button class="btn grow" data-act="dostagain">Další dostřel</button><button class="btn primary grow" data-act="dostback">← Zpět: ${from}</button></div>`;
+  else {
+    const mx = dostMax(), ok = dostOk();
+    h += `<h2>Čas na dostřel (sekundy)</h2><div class="seg quick">${dostQuick().map(({ v }) => `<button class="${d.secs === v ? "on" : ""}" data-act="dostset" data-v="${v}">${v}</button>`).join("")}</div>
+      <div class="stepper"><div class="lbl">Vlastní čas<small>max ${mx} s</small></div><div class="ctl">
+        <button data-act="doststep" data-d="-5" ${d.secs > 1 ? "" : "disabled"}>−</button>
+        <input id="dostin" class="numin" type="number" inputmode="numeric" min="1" max="${mx}" value="${Number.isFinite(d.secs) ? d.secs : ""}">
+        <button data-act="doststep" data-d="5" ${d.secs < mx ? "" : "disabled"}>+</button></div></div>
+      <div id="dosterr" class="err">${ok ? "" : `Zadej 1 až ${mx} s.`}</div>
+      <button class="btn primary huge" id="dostgo" data-act="dostgo" ${ok ? "" : "disabled"}>START</button>
+      <button class="btn full" data-act="dostback">← Zpět: ${from}</button>`;
+  }
+  return h + `</div></div>`;
+}
+function scrPrestavka() {
+  const r = S.run && S.run.owner === "brk" ? S.run : null, b = S.brk;
+  let h = `<h1>Přestávka</h1><p class="sub">Délku určuje ředitel závodu nebo rozhodčí.</p>
+    <div class="wide-2"><div><div class="mirror-wrap">${mirror(true)}</div>`;
+  if (r) h += `<div class="status-line">${r.paused ? "POZASTAVENO – " : ""}zbývá ${mmss(r.rem)}</div>`;
+  h += `</div><div>`;
+  if (r) h += `<div class="row"><button class="btn grow" data-act="brkadd" data-d="-1">−1 min</button><button class="btn grow" data-act="brkadd" data-d="1">+1 min</button></div>
+      <button class="btn danger full" style="margin-top:18px" data-act="brkend">■ Ukončit přestávku</button>`;
+  else if (b.ended) h += `<div class="card"><div class="ttl">Přestávka skončila</div><div class="muted">Displej ukazuje další řadu a sadu.</div></div>
+      <button class="btn primary full" data-act="go" data-s="zavod">← Zpět na Závod</button>`;
+  else {
+    const ok = brkOk();
+    h += `<h2>Délka přestávky (minuty)</h2><div class="seg quick">${[[10, "10"], [15, "15"], [20, "20"], [60, "1h"]].map(([m, l]) => `<button class="${b.min === m ? "on" : ""}" data-act="brkset" data-v="${m}">${l}</button>`).join("")}</div>
+      <div class="stepper"><div class="lbl">Vlastní délka</div><div class="ctl">
+        <button data-act="brkstep" data-d="-1" ${b.min > 1 ? "" : "disabled"}>−</button>
+        <input id="brkin" class="numin" type="number" inputmode="numeric" min="1" max="${BRK_MAX}" value="${Number.isFinite(b.min) ? b.min : ""}">
+        <button data-act="brkstep" data-d="1" ${b.min < BRK_MAX ? "" : "disabled"}>+</button></div></div>
+      <div id="brkerr" class="err">${ok ? "" : `Zadej 1 až ${BRK_MAX} min.`}</div>
+      <button class="btn primary huge" id="brkgo" data-act="brkgo" ${ok ? "" : "disabled"}>START PŘESTÁVKY</button>`;
+  }
+  h += `<div class="note">Displej: minuty do konce → při 2:00 <b>1×</b> pípnutí a přechod na sekundy → při 1:00 <b>2×</b> → při 0 <b>3×</b>.</div></div></div>`;
+  return h;
+}
+function elPosEditor() {
+  const e = E(), dis = S.run ? "disabled" : "", noT = e.tSets === 0 ? "disabled" : "";
+  return `<div class="pos">
+    <div class="prow"><span>Fáze</span><button data-act="epos-ph" ${dis || noT}>◀</button><span class="v">${elPhaseName(S.el.phase)}</span><button data-act="epos-ph" ${dis || noT}>▶</button></div>
+    <div class="prow"><span>Sada</span><button data-act="epos-set" data-d="-1" ${dis}>◀</button><span class="v">${S.el.set}</span><button data-act="epos-set" data-d="1" ${dis}>▶</button></div>
+  </div>`;
+}
+function scrEliminace() {
+  const e = E(), r = S.run && S.run.owner === "elim" ? S.run : null, match = S.el.phase === "M";
+  let h = `<h1>Eliminace – ${CAT[e.cat]}</h1><p class="sub">${r && r.so ? "Rozstřel" : esc(elPosText())}</p>
+    <div class="wide-2"><div><div class="mirror-wrap">${mirror(true)}</div><div class="status-line">${r ? stageText() : ""}</div></div><div>`;
+  h += r ? runButtons(r.so ? "Ukončit rozstřel" : "Ukončit sadu") : `<button class="btn primary huge" data-act="elgo">START</button>`;
+  if (match) h += `<div class="row" style="margin-top:18px"><button class="btn grow" data-act="elso" ${S.run ? "disabled" : ""}>Rozstřel</button><button class="btn grow" data-act="elnew" ${S.run ? "disabled" : ""}>Další kolo</button></div>`;
+  h += `<div class="row" style="margin-top:18px"><button class="btn grow" data-act="dost" ${S.run ? "disabled" : ""}>↺ Dostřel</button></div>
+    <button class="toggle pos-toggle" data-act="epostog" ${S.run ? "disabled" : ""}>${S.el.posOpen ? "▾" : "▸"} Upravit pozici</button>
+    ${S.el.posOpen && !S.run ? elPosEditor() : ""}
+    <p class="note">Předvolba: <b>${esc(e.name)}</b> · ${summary(e)}</p></div></div>`;
+  return h;
+}
+function scrFinale() {
+  const f = F(), r = S.run && S.run.owner === "fin" ? S.run : null, cfg = r ? r.cfg : finCfg(false);
+  const side = i => {
+    const act = r && r.stage === "shoot" && r.active === i;
+    // Jednotlivci: čekající strana má na další šíp vždy celý čas (20 s); týmy a mix: zbytek banky.
+    const t = !r ? cfg.time : cfg.reset && !act ? (r.shot[i] < cfg.arrows ? cfg.time : 0) : r.banks[i];
+    return `<div class="side${act ? " act" : ""}"><div class="nm">Strana ${i + 1}${act ? " ▶" : ""}</div><div class="tm">${mmss(t)}</div>
+      <div class="ar">šípy ${r ? r.shot[i] : 0} / ${cfg.arrows}</div></div>`;
+  };
+  let h = `<h1>Finále – ${CAT[f.cat]}</h1><p class="sub">${r && r.so ? "Rozstřel" : "Sada " + S.fi.set}</p>
+    <div class="wide-2"><div><div class="mirror-wrap">${mirror(true)}</div><div class="status-line">${r ? stageText() : ""}</div>
+    <div class="sides">${side(0)}${side(1)}</div></div><div>`;
+  if (!r) h += `<div class="row" style="margin-bottom:18px"><span>Začíná:</span><div class="seg grow" style="margin:0">${[0, 1].map(i => `<button class="${S.fi.starter === i ? "on" : ""}" data-act="fistart" data-v="${i}">Strana ${i + 1}</button>`).join("")}</div></div>
+      <button class="btn primary huge" data-act="figo">START</button>
+      <div class="row"><button class="btn grow" data-act="fiso">Rozstřel</button><button class="btn grow" data-act="finew">Další zápas</button></div>`;
+  else h += `<button class="btn primary huge" data-act="fisw" ${r.stage !== "shoot" || r.paused ? "disabled" : ""}>PŘEPNOUT ⇄</button>
+      <div class="row"><button class="btn grow" data-act="pause">${r.paused ? "▶ Pokračovat" : "⏸ Pauza"}</button><button class="btn danger grow" data-act="fiend">■ ${r.so ? "Ukončit rozstřel" : "Ukončit sadu"}</button></div>`;
+  h += `</div></div>`;
+  return h;
+}
+// Souhrn předvolby bez výpočtů: počty a výsledná délka sady.
+function summary(p, withBreak = true) {
+  const sady = n => plural(n, "sada", "sady", "sad"), sipy = n => plural(n, "šíp", "šípy", "šípů");
+  const cat = p.kind === "q" || p.name.toLowerCase().includes(CAT[p.cat].toLowerCase()) ? "" : CAT[p.cat] + " · ";
+  if (p.kind === "f") return p.cat === "ind"
+    ? `${cat}${sipy(p.apset)} · ${p.spa} s na šíp, střídavě`
+    : `${cat}${sipy(p.apset)} · sada ${p.apset * p.spa} s na stranu`;
+  if (p.kind === "e") return `${cat}trénink ${sady(p.tSets)} · ${sipy(p.apset)} · sada ${p.apset * p.spa} s`;
+  return `${plural(p.shifts, "řada", "řady", "řad")} · trénink ${sady(p.tSets)} · kvalifikace ${sady(p.qSets)} · ${sipy(p.apset)} · sada ${p.apset * p.spa} s`
+    + (withBreak ? ` · přestávka ${p.brk ? "po " + p.brk + ". sadě" : "–"}` : "");
+}
+const plural = (n, a, b, c) => `${n} ${n === 1 ? a : n >= 2 && n <= 4 ? b : c}`;
+// Velmi krátká charakteristika do seznamu: řady · sady · šípů v sadě · čas na sadu.
+function shortInfo(p) {
+  const shifts = p.kind === "q" ? p.shifts : 1;
+  const sets = p.kind === "q" ? `${p.tSets} + ${p.qSets} sad` : p.kind === "e" ? `trénink ${p.tSets}` : "";
+  return [plural(shifts, "řada", "řady", "řad"), sets, plural(p.apset, "šíp", "šípy", "šípů"), `${p.apset * p.spa} s`].filter(Boolean).join(" · ");
+}
+function presetCards(kind) {
+  let h = "";
+  for (const p of all().filter(x => x.kind === kind)) {
+    const act = p.id === S[ACTIVE_KEY[kind]], open = S.pOpen === p.id;
+    h += `<div class="card pcard${p.builtin ? " builtin" : ""}${act ? " hl" : ""}${open ? " open" : ""}">
+      <button class="pitem" data-act="popen" data-id="${p.id}"><span class="pname">${p.builtin ? '<span class="lock">🔒</span> ' : ""}${esc(p.name)}</span>
+      <span class="pinfo">${shortInfo(p)}</span><span class="pfull">${summary(p).replace(/(\d) s\b/g, "$1\u00a0s")}</span><span class="chev">${open ? "▾" : "▸"}</span></button>
+      <div class="pbtns">${act ? "" : `<button class="btn primary b-load" data-act="pload" data-id="${p.id}">Načíst</button>`}
+      ${p.builtin ? "" : `<button class="btn b-edit" data-act="pedit" data-id="${p.id}">Upravit</button>`}
+      <button class="btn b-dup" data-act="pdup" data-id="${p.id}">Duplikovat</button>
+      ${p.builtin || act ? "" : `<button class="btn danger b-del" data-act="pdel" data-id="${p.id}">Smazat</button>`}</div></div>`;
+  }
+  return h + `<button class="btn full" data-act="pnew" data-k="${kind}">+ Nová předvolba</button>`;
+}
+function scrPredvolby() {
+  return `<h1>Předvolby</h1><p class="sub">Po startu časomíry se načtou naposledy použité předvolby.</p>
+    <div class="cols"><div><h2>Kvalifikace</h2>${presetCards("q")}</div><div><h2>Eliminace</h2>${presetCards("e")}</div><div><h2>Finále</h2>${presetCards("f")}</div></div>`;
+}
+function stepper(label, hint, val, act, step, canDown, canUp, key) {
+  const k = key ? `data-k="${key}"` : "";
+  return `<div class="stepper"><div class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</div><div class="ctl">
+    <button data-act="${act}" ${k} data-d="${-step}" ${canDown ? "" : "disabled"}>−</button><span class="val">${val}</span>
+    <button data-act="${act}" ${k} data-d="${step}" ${canUp ? "" : "disabled"}>+</button></div></div>`;
+}
+function scrEditor() {
+  const e = S.edit;
+  const fld = ([k, l, hnt, st, mn, mx]) => stepper(l, hnt, e[k], "estep", st, e[k] > mn, e[k] < mx, k);
+  if (e.kind !== "q") return `<h1>${e.id ? "Upravit" : "Nová"} předvolba ${e.kind === "e" ? "eliminace" : "finále"}</h1>
+    <div class="wide-2"><div>
+    <h2>Název</h2><input type="text" id="ename" value="${esc(e.name)}" placeholder="např. ${e.kind === "e" ? "Eliminace" : "Finále"} jednotlivců – para">
+    <h2>Kategorie</h2><div class="seg">${Object.keys(CAT).map(c => `<button class="${e.cat === c ? "on" : ""}" data-act="ecat" data-v="${c}">${CAT[c]}</button>`).join("")}</div>
+    ${(e.kind === "e" ? E_FIELDS : F_FIELDS).map(fld).join("")}
+    </div><div>
+    <div class="card"><div class="ttl">Souhrn</div><div class="muted" style="font-size:13px">${summary(e)}</div></div>
+    <div class="row" style="margin-top:16px"><button class="btn grow" data-act="ecancel">Zrušit</button><button class="btn primary grow" data-act="esave">Uložit</button></div>
+    </div></div>`;
+  let ord = "";
+  if (e.shifts === 2) {
+    const L = [];
+    for (let i = 1; i <= Math.min(4, Math.max(e.tSets, e.qSets)); i++) L.push(`sada ${String(i).padStart(2)}: ${i % 2 ? "AB → CD" : "CD → AB"}`);
+    ord = `<h2>Pořadí řad</h2><div class="order">${L.join("<br>")}<br>…</div>`;
+  }
+  return `<h1>${e.id ? "Upravit předvolbu kvalifikace" : "Nová předvolba kvalifikace"}</h1>
+    <div class="wide-2"><div>
+    <h2>Název</h2><input type="text" id="ename" value="${esc(e.name)}" placeholder="např. Halové MČR 2027">
+    <h2>Počet řad</h2><div class="seg"><button class="${e.shifts === 1 ? "on" : ""}" data-act="eshift" data-v="1">1 řada</button><button class="${e.shifts === 2 ? "on" : ""}" data-act="eshift" data-v="2">2 řady (AB / CD)</button></div>
+    <h2>Kvalifikace</h2>${FIELDS.map(fld).join("")}
+    </div><div>
+    <div class="card"><div class="ttl">Souhrn</div><div class="muted" style="font-size:13px">${summary(e)}</div></div>
+    ${ord}
+    <div class="row" style="margin-top:16px"><button class="btn grow" data-act="ecancel">Zrušit</button><button class="btn primary grow" data-act="esave">Uložit</button></div>
+    </div></div>`;
+}
+// Sledující vidí jen průběh závodu; ovládací prvky skryje CSS (#app.viewer).
+const VIEW_SCREENS = ["zavod", "prestavka", "eliminace", "finale"];
+function viewerBar() {
+  return `<div class="viewer-bar"><div class="ttl">Jen sledování</div>
+    <p class="muted">Časomíru může ovládat jen ten, kdo zadá PIN.</p>
+    <button class="btn primary full vo" data-act="pinopen">🔓 Ovládat – zadat PIN</button></div>`;
+}
+function modalPin() {
+  const p = S.pinIn, locked = Date.now() < p.lockUntil;
+  const dots = Array.from({ length: Math.max(4, p.v.length) }, (_, i) => `<span class="${i < p.v.length ? "on" : ""}"></span>`).join("");
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map(k =>
+    `<button class="${k === "OK" ? "ok" : ""}" data-act="pinkey" data-k="${k}" ${locked || (k === "OK" && p.v.length < 4) ? "disabled" : ""}>${k}</button>`).join("");
+  return `<div class="box pinbox"><h1>Zadejte PIN</h1><p class="sub">Po zadání PINu můžete časomíru ovládat.</p>
+    <div class="pindots">${dots}</div><div class="err">${locked ? "Příliš mnoho pokusů – zkuste to za 30 s." : esc(p.err)}</div>
+    <div class="pinpad">${keys}</div>
+    <button class="btn full" data-act="pinclose">Zrušit – jen sledovat</button></div>`;
+}
+function scrNastaveni() {
+  const c = S.cfg, n = S.pinNew, pinOk = /^\d{4,8}$/.test(n.a) && n.a === n.b;
+  return `<h1>Nastavení a servis</h1>
+    <h2>Bzučák</h2>
+    ${stepper("Délka tónu", "ms", c.tone, "cfgstep", 50, c.tone > 100, c.tone < 2000, "tone")}
+    ${stepper("Mezera mezi pípnutími", "ms", c.gap, "cfgstep", 50, c.gap > 100, c.gap < 2000, "gap")}
+    <div class="row" style="margin-top:12px"><button class="btn grow" data-act="tbeep" data-v="1">1×</button><button class="btn grow" data-act="tbeep" data-v="2">2×</button><button class="btn grow" data-act="tbeep" data-v="3">3×</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn grow" data-act="cfgdef" ${c.tone === SET_DEF.tone && c.gap === SET_DEF.gap ? "disabled" : ""}>Výchozí hodnoty (${SET_DEF.tone} / ${SET_DEF.gap} ms)</button></div>
+    <p class="note">Změna platí okamžitě a uloží se do časomíry.</p>
+    <h2>Test displeje</h2><div class="mirror-wrap">${mirror(false)}</div><button class="btn full" data-act="tdisp">Projít všechny znaky</button>
+    <h2>Přístup – PIN</h2>
+    <div class="pinform"><label>Nový PIN<input id="pin1" class="numin pinin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(n.a)}"></label>
+    <label>Nový PIN znovu<input id="pin2" class="numin pinin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(n.b)}"></label></div>
+    <div id="pinerr" class="err">${n.a || n.b ? (pinOk ? "" : "PIN musí mít 4–8 číslic a obě pole se musí shodovat.") : ""}</div>
+    <div class="row"><button class="btn primary grow" id="pinsave" data-act="pinsave" ${pinOk ? "" : "disabled"}>Uložit nový PIN</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn grow" data-act="pinlogout">🔒 Přestat ovládat (jen sledovat)</button></div>
+    <h2>Systém</h2><div class="card"><div class="kv"><span>Verze</span><span>gen3 0.1 (prototyp)</span><span>Adresa</span><span>http://192.168.4.1</span><span>Wi-Fi</span><span>ArcheryClock</span><span>Připojeno</span><span>1 ovládá, 2 sledují</span></div></div>
+    <div class="row"><button class="btn grow danger" data-act="simrestart">Simulovat restart Pi</button></div>
+    <p class="note">Simulace ukáže dialog, který se objeví po restartu uprostřed závodu.</p>`;
+}
+function modalRestart() {
+  const p = P();
+  return `<div class="box"><h1>Závod byl přerušen</h1><p class="sub">Časomíra byla restartována. Displej ukazuje <b>---</b> do potvrzení.</p>
+    <div class="kv"><span>Předvolba</span><span>${esc(p.name)}</span><span>Pozice</span><span>${esc(posText())}</span></div>
+    <p class="muted" style="margin:12px 0 0">Zkontroluj a případně oprav pozici:</p>${posEditor()}
+    <div class="row" style="margin-top:12px"><button class="btn grow" data-act="rsfresh">Začít znovu</button><button class="btn primary grow" data-act="rsok">Pokračovat</button></div></div>`;
+}
+
+/* =====================================================================
+   Render
+   ===================================================================== */
+function render() {
+  const r = S.run, inElim = (r ? r.owner === "elim" : S.screen === "eliminace") || (S.screen === "dostrel" && S.dost.from === "eliminace");
+  const inFin = r ? r.owner === "fin" : S.screen === "finale";
+  const p = inElim ? E() : inFin ? F() : P();
+  let act = "Klid";
+  if (r) act = { zavod: "Běží: " + posText(), dost: "Běží: dostřel", brk: "Běží: přestávka", elim: "Běží: " + (r && r.so ? "rozstřel" : elPosText()), fin: "Běží: finále" }[r.owner];
+  document.getElementById("status").innerHTML = `${mirror(false)}<div class="info"><div class="t">${esc(p.name)}</div><div class="s">${esc(act)}</div></div><div class="conn">● spojeno<button class="role ${S.operator ? "op" : ""}" data-act="${S.operator ? "go" : "pinopen"}" data-s="nastaveni">${S.operator ? "🔓 Ovládání" : "🔒 Sledování"}</button></div>`;
+  document.getElementById("app").classList.toggle("viewer", !S.operator);
+  document.getElementById("nav").innerHTML = NAV.filter(([k]) => S.operator || VIEW_SCREENS.includes(k)).map(([k, ic, l]) => {
+    const on = S.screen === k || (k === "predvolby" && S.screen === "editor");
+    const locked = S.operator && r && OWNER_SCREEN[r.owner] !== k;
+    return `<button class="${on ? "on" : ""} ${locked ? "locked" : ""}" data-act="go" data-s="${k}"><span class="ic">${ic}</span>${l}</button>`;
+  }).join("");
+  const m = document.getElementById("main");
+  const typing = document.activeElement && ["ename", "dostin", "brkin", "pin1", "pin2"].includes(document.activeElement.id);
+  if (!S.operator && !VIEW_SCREENS.includes(S.screen)) S.screen = r ? OWNER_SCREEN[r.owner] : "zavod";
+  if (!S.operator && S.screen === "dostrel") S.screen = S.dost.from;
+  if (!(typing && !r)) {
+    m.innerHTML = { zavod: scrZavod, dostrel: scrDostrel, prestavka: scrPrestavka, eliminace: scrEliminace, finale: scrFinale,
+      predvolby: scrPredvolby, editor: scrEditor, nastaveni: scrNastaveni }[S.screen]() + (S.operator ? "" : viewerBar());
+  }
+  document.getElementById("modal").innerHTML = S.modal === "pin" ? modalPin() : S.modal === "restart" && S.operator ? modalRestart() : "";
+}
+
+/* =====================================================================
+   Akce
+   ===================================================================== */
+const ACT = {
+  go: d => go(d.s),
+  // Pauza = 3 pípnutí. Pokračování po pauze ve střelbě = 1 pípnutí, odpočet od zastavené hodnoty.
+  // Pauza během nástupu: Pokračovat spustí celý nástup znovu (2 pípnutí jako každý začátek nástupu).
+  pause: () => {
+    const r = S.run; r.paused = !r.paused;
+    if (r.paused) beep(3);
+    else if (r.stage === "prep") { r.rem = r.prepLen; beep(2); }
+    else beep(1);
+    if (!r.paused) resync();
+  },
+  endcd: () => endCd(),
+  qso: () => startCd("zavod", P().spa, () => { S.qso++; S.idle = "blank"; }, P().prep, { so: true }),
+  nextq: () => { resetProgram(); S.posOpen = false; },
+  startq: () => { S.offerBreak = false; startCd("zavod", P().spa * P().apset, advance); },
+  gobrk: () => { S.offerBreak = false; go("prestavka"); },
+  skipbrk: () => { S.offerBreak = false; },
+  postog: () => { S.posOpen = !S.posOpen; },
+  "pos-ph": () => { const sh = curShift(); S.phase = S.phase === "T" ? "Q" : "T"; S.set = 1; S.done = false; S.qso = 0; keepShift(sh); },
+  "pos-set": d => {
+    const n = +d.d, sh = S.done ? "AB" : curShift();
+    if (S.done) { if (n < 0) { S.done = false; S.qso = 0; S.idle = "program"; S.set = P().qSets; keepShift(sh); } return; }
+    if (n > 0 && S.set === maxSet(S.phase)) {
+      if (S.phase === "T") { S.phase = "Q"; S.set = 1; } else S.done = true;
+    } else if (n < 0 && S.set === 1 && S.phase === "Q" && P().tSets > 0) { S.phase = "T"; S.set = P().tSets; }
+    else S.set = clamp(S.set + n, 1, maxSet(S.phase));
+    if (!S.done) keepShift(sh);
+  },
+  "pos-shift": d => { if (!S.done) keepShift(d.v); },
+  dost: () => { S.dost.from = S.screen; S.dost.secs = dostQuick()[0].v; go("dostrel"); },
+  dostset: d => { S.dost.secs = +d.v; },
+  doststep: d => { S.dost.secs = clamp((Number.isFinite(S.dost.secs) ? S.dost.secs : 0) + +d.d, 1, dostMax()); },
+  dostgo: () => { if (!dostOk()) return; S.dost.ended = false; startCd("dost", S.dost.secs, () => { S.dost.ended = true; S.idle = "dash"; }, S.dost.from === "eliminace" ? E().prep : P().prep); },
+  dostagain: () => { S.dost.ended = false; },
+  dostback: () => go(S.dost.from),
+  brkset: d => { S.brk.min = +d.v; },
+  brkstep: d => { S.brk.min = clamp((Number.isFinite(S.brk.min) ? S.brk.min : 0) + +d.d, 1, BRK_MAX); },
+  brkgo: () => { if (!brkOk()) return; S.brk.ended = false; S.run = { owner: "brk", stage: "run", rem: S.brk.min * 60, paused: false }; resync(); },
+  brkadd: d => { const r = S.run; r.rem = Math.max(1, r.rem + 60 * +d.d); },
+  brkend: () => { S.run = null; beep(3); S.brk.ended = true; S.idle = "program"; },
+  elgo: () => startCd("elim", E().apset * E().spa, elAdvance, E().prep),
+  elso: () => startCd("elim", soArrows(E()) * E().spa, () => { S.idle = "blank"; }, E().prep, { so: true }),
+  elnew: () => { S.el.phase = "M"; S.el.set = 1; },
+  epostog: () => { S.el.posOpen = !S.el.posOpen; },
+  "epos-ph": () => { S.el.phase = S.el.phase === "T" ? "M" : "T"; S.el.set = 1; },
+  "epos-set": d => {
+    const e = S.el, n = +d.d, t = E().tSets;
+    if (n > 0 && e.phase === "T" && e.set >= t) { e.phase = "M"; e.set = 1; }
+    else if (n < 0 && e.phase === "M" && e.set === 1 && t > 0) { e.phase = "T"; e.set = t; }
+    else e.set = Math.max(1, e.set + n);
+  },
+  fistart: d => { S.fi.starter = +d.v; },
+  finew: () => { S.fi.set = 1; },
+  figo: () => startFin(false),
+  fiso: () => startFin(true),
+  fisw: () => finSwitch(),
+  fiend: () => { if (S.run.stage === "prep") return abortPrep(S.run); const so = S.run.so; S.run = null; beep(3); S.idle = "blank"; if (!so) S.fi.set++; },
+  pload: d => {
+    if (all().find(p => p.id === d.id).kind === "f") {
+      if (S.fi.set > 1 && !confirm("Finále je rozběhnuté. Načtením jiné předvolby začne počítání sad od 1. Pokračovat?")) return;
+      S.activeF = d.id; save(); S.fi.set = 1; go("finale"); return;
+    }
+    if (all().find(p => p.id === d.id).kind === "e") {
+      const mid = S.el.phase === "M" || S.el.set > 1;
+      if (mid && !confirm("Eliminace jsou rozběhnuté. Načtením jiné předvolby začne program eliminací od začátku. Pokračovat?")) return;
+      S.activeE = d.id; save(); resetElim(); go("eliminace"); return;
+    }
+    const mid = !S.done && (S.set > 1 || S.period > 0 || (S.phase === "Q" && P().tSets > 0));
+    if (mid && !confirm("Závod je rozběhnutý. Načtením jiné předvolby začne program od začátku. Pokračovat?")) return;
+    S.activeId = d.id; save(); resetProgram(); go("zavod");
+  },
+  popen: d => { S.pOpen = S.pOpen === d.id ? null : d.id; },
+  pedit: d => { S.edit = Object.assign({}, all().find(p => p.id === d.id)); go("editor"); },
+  pdup: d => { const src = all().find(p => p.id === d.id); S.edit = Object.assign({}, src, { id: null, builtin: false, name: src.name + " (kopie)" }); go("editor"); },
+  pnew: d => { S.edit = Object.assign({}, { q: BASE, e: E_BASE, f: F_BASE }[d.k], { id: null, name: "" }); go("editor"); },
+  pdel: d => { const p = all().find(x => x.id === d.id); if (!confirm(`Smazat předvolbu „${p.name}“?`)) return; S.presets = S.presets.filter(x => x.id !== d.id); save(); },
+  eshift: d => { S.edit.shifts = +d.v; },
+  ecat: d => { Object.assign(S.edit, { cat: d.v }, DEFS[S.edit.kind][d.v]); },
+  estep: d => { const f = ({ q: FIELDS, e: E_FIELDS, f: F_FIELDS }[S.edit.kind]).find(x => x[0] === d.k); S.edit[d.k] = clamp(S.edit[d.k] + +d.d, f[4], f[5]); },
+  ecancel: () => go("predvolby"),
+  esave: () => {
+    const e = S.edit; e.name = e.name.trim();
+    if (!e.name) { toast("Zadej název."); return; }
+    if (all().some(p => p.name === e.name && p.id !== e.id)) { toast("Předvolba s tímto názvem už existuje."); return; }
+    if (e.id) S.presets = S.presets.map(p => p.id === e.id ? e : p);
+    else { e.id = "u" + Date.now(); S.presets.push(e); }
+    save(); if (e.id === S.activeId) resetProgram(); if (e.id === S.activeE) resetElim(); if (e.id === S.activeF) S.fi.set = 1; go("predvolby");
+  },
+  tbeep: d => beep(+d.v),
+  cfgstep: d => { S.cfg[d.k] = clamp(S.cfg[d.k] + +d.d, 100, 2000); saveSettings(); },
+  cfgdef: () => { S.cfg.tone = SET_DEF.tone; S.cfg.gap = SET_DEF.gap; saveSettings(); },
+  pinopen: () => { S.pinIn.v = ""; S.pinIn.err = ""; S.modal = "pin"; },
+  pinclose: () => { S.modal = null; },
+  pinkey: d => {
+    const p = S.pinIn;
+    if (Date.now() < p.lockUntil) return;
+    if (d.k === "⌫") { p.v = p.v.slice(0, -1); p.err = ""; return; }
+    if (d.k !== "OK") { if (p.v.length < 8) p.v += d.k; p.err = ""; return; }
+    if (p.v === S.cfg.pin) { S.operator = true; localStorage.setItem("ac3-op", S.cfg.pin); p.fails = 0; S.modal = null; toast("Ovládání odemčeno."); return; }
+    p.fails++; p.v = ""; p.err = "Nesprávný PIN.";
+    if (p.fails >= 5) { p.fails = 0; p.lockUntil = Date.now() + 30000; setTimeout(render, 30100); }
+  },
+  pinsave: () => {
+    const n = S.pinNew; if (!/^\d{4,8}$/.test(n.a) || n.a !== n.b) return;
+    S.cfg.pin = n.a; saveSettings(); localStorage.setItem("ac3-op", n.a); S.pinNew = { a: "", b: "" };
+    toast("PIN změněn. Ostatní zařízení musí zadat nový PIN.");
+  },
+  pinlogout: () => { S.operator = false; localStorage.removeItem("ac3-op"); S.screen = "zavod"; },
+  tdisp: () => {
+    const seq = ["888", "000", "111", "222", "333", "444", "555", "666", "777", "999", "AAA", "BBB", "CCC", "DDD", "---", "   "];
+    let i = 0; const step = () => { S.override = seq[i++] || null; render(); if (S.override) setTimeout(step, 400); }; step();
+  },
+  simrestart: () => { S.run = null; S.modal = "restart"; S.screen = "zavod"; },
+  rsok: () => { S.modal = null; S.idle = "program"; },
+  rsfresh: () => { if (!confirm("Začít závod od začátku?")) return; resetProgram(); S.modal = null; },
+};
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("[data-act]");
+  if (!el || el.disabled) return;
+  ACT[el.dataset.act](el.dataset);
+  render();
+});
+document.addEventListener("input", ev => {
+  if (ev.target.id === "ename") S.edit.name = ev.target.value;
+  if (ev.target.id === "pin1" || ev.target.id === "pin2") {
+    ev.target.value = ev.target.value.replace(/\D/g, "");
+    S.pinNew[ev.target.id === "pin1" ? "a" : "b"] = ev.target.value;
+    const n = S.pinNew, ok = /^\d{4,8}$/.test(n.a) && n.a === n.b;
+    document.getElementById("pinsave").disabled = !ok;
+    document.getElementById("pinerr").textContent = ok || !n.b ? "" : "PIN musí mít 4–8 číslic a obě pole se musí shodovat.";
+  }
+  if (ev.target.id === "dostin") { // bez překreslení, aby se neztratil kurzor
+    S.dost.secs = ev.target.value === "" ? NaN : Number(ev.target.value);
+    const ok = dostOk();
+    document.getElementById("dostgo").disabled = !ok;
+    document.getElementById("dosterr").textContent = ok ? "" : `Zadej 1 až ${dostMax()} s.`;
+    document.querySelectorAll('[data-act="dostset"]').forEach(b => b.classList.toggle("on", +b.dataset.v === S.dost.secs));
+  }
+  if (ev.target.id === "brkin") {
+    S.brk.min = ev.target.value === "" ? NaN : Number(ev.target.value);
+    const ok = brkOk();
+    document.getElementById("brkgo").disabled = !ok;
+    document.getElementById("brkerr").textContent = ok ? "" : `Zadej 1 až ${BRK_MAX} min.`;
+    document.querySelectorAll('[data-act="brkset"]').forEach(b => b.classList.toggle("on", +b.dataset.v === S.brk.min));
+  }
+});
+document.addEventListener("keydown", ev => { if (["dostin", "brkin"].includes(ev.target.id) && ev.key === "Enter") ev.target.blur(); });
+
+/* ---------- ovládání prototypu ---------- */
+function setWidth(w) {
+  document.getElementById("frame").style.width = w ? w + "px" : "calc(100% - 20px)";
+  document.querySelectorAll("[data-w]").forEach(b => b.classList.toggle("on", +b.dataset.w === w));
+}
+document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => setWidth(+b.dataset.w));
+document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => {
+  S.speed = +b.dataset.sp; resync();
+  document.querySelectorAll("[data-sp]").forEach(x => x.classList.toggle("on", x === b));
+});
+document.getElementById("snd").onclick = e => { S.sound = !S.sound; e.target.textContent = "Zvuk: " + (S.sound ? "zap" : "vyp"); e.target.classList.toggle("on", S.sound); };
+document.getElementById("rst").onclick = () => { if (confirm("Smazat uložené předvolby prototypu?")) { localStorage.removeItem("ac3-wf"); localStorage.removeItem("ac3-set"); localStorage.removeItem("ac3-op"); location.reload(); } };
+
+setWidth(window.innerWidth < 500 ? 0 : 390);
+document.querySelector('[data-sp="1"]').classList.add("on");
+resetProgram(); resetElim(); resync(); render();
+</script>
+</body>
+</html>

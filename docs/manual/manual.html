@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Archery Clock gen3 – Uživatelský manuál</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm;
+    @bottom-center { content: counter(page); font: 9pt "Noto Sans", "DejaVu Sans", sans-serif; color: #666; } }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.45 "Noto Sans", "DejaVu Sans", Arial, sans-serif; color: #111; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 6mm; color: #1f5fbf; break-before: page; }
+  h1.first { break-before: auto; }
+  h2 { font-size: 13.5pt; margin: 6mm 0 2mm; color: #1f3f7f; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  b { font-weight: 700; }
+  .k { display: inline-block; border: 1.2px solid #333; border-radius: 4px; padding: 0 5px; font-weight: 700; font-size: 9.5pt; background: #f4f4f4; white-space: nowrap; }
+  .k.p { background: #1f5fbf; color: #fff; border-color: #1f5fbf; }
+  .k.d { color: #b3261e; border-color: #b3261e; background: #fff; }
+  .d7 { font-family: "DejaVu Sans Mono", monospace; background: #111; color: #ffb000; padding: 0 5px; border-radius: 3px; font-weight: 700; white-space: pre; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.8pt; break-inside: avoid; }
+  th, td { border: 1px solid #aaa; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #e9eef7; }
+  .tip, .warn { border-left: 4px solid #1f5fbf; background: #eef4fd; padding: 2mm 3mm; margin: 3mm 0; break-inside: avoid; }
+  .warn { border-color: #c48a00; background: #fff7e0; }
+  figure { margin: 3mm 0 4mm; text-align: center; break-inside: avoid; }
+  figure img { border: 0; }
+  figcaption { font-size: 9pt; color: #444; margin-top: 1.5mm; }
+  .shots { display: flex; gap: 6mm; justify-content: center; align-items: flex-start; margin: 3mm 0 4mm; break-inside: avoid; }
+  .shots figure { margin: 0; flex: 0 0 auto; }
+  .m img { width: 52mm; }
+  .m.s img { width: 46mm; }
+  .t img { width: 110mm; }
+  .n img { width: 175mm; }
+  .side { display: grid; grid-template-columns: 54mm 1fr; gap: 6mm; align-items: start; margin: 2mm 0 4mm; }
+  .side figure { margin: 0; }
+  .side img { width: 52mm; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .cover .t1 { font-size: 30pt; font-weight: 800; color: #1f5fbf; }
+  .cover .t2 { font-size: 16pt; margin-top: 4mm; }
+  .cover .t3 { font-size: 11pt; color: #555; margin-top: 14mm; }
+  .cover .led { display: inline-block; margin: 14mm auto 0; background: #111; color: #ffb000; font: 700 54pt "DejaVu Sans", sans-serif; padding: 4mm 10mm; border-radius: 6mm; letter-spacing: 4mm; }
+  .toc { columns: 2; column-gap: 10mm; font-size: 10.5pt; }
+  .toc div { break-inside: avoid; margin-bottom: 1.2mm; }
+  .small { font-size: 9pt; color: #555; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="t1">Archery Clock gen3</div>
+  <div class="t2">Uživatelský manuál pro rozhodčí</div>
+  <div><span class="led">A 1</span></div>
+  <div class="t3">Ovládání z mobilu, tabletu a notebooku<br>Verze dokumentu 1.1 · prosinec 2026<br><span class="small">Snímky obrazovek pocházejí ze schváleného prototypu; hotová aplikace se může v drobnostech lišit.</span></div>
+</section>
+
+<h1>Obsah</h1>
+<div class="toc" data-v="2">
+  <div>1. Úvod</div>
+  <div>2. Displej časomíry</div>
+  <div>3. Zvukové signály</div>
+  <div>4. Základy ovládání</div>
+  <div>5. Předvolby</div>
+  <div>6. Závod – trénink a kvalifikace</div>
+  <div>7. Dostřel</div>
+  <div>8. Přestávka</div>
+  <div>9. Eliminace</div>
+  <div>10. Finále</div>
+  <div>11. Obnovení po výpadku (restart)</div>
+  <div>12. Nastavení a servis</div>
+  <div>13. Mobil, tablet a notebook</div>
+  <div>14. Typický závodní den</div>
+  <div>15. Co dělat, když…</div>
+</div>
+
+<h2>1. Úvod</h2>
+<p>Archery Clock gen3 je časomíra pro lukostřelecké závody. Skládá se z velkého třímístného displeje se sedmisegmentovými číslicemi a bzučáku, které řídí Raspberry Pi. Rozhodčí časomíru ovládá z <b>mobilu, tabletu nebo notebooku</b> přes webový prohlížeč – nic se neinstaluje.</p>
+<ul>
+  <li><b>Připojení:</b> připojte zařízení k Wi-Fi časomíry a v prohlížeči otevřete adresu, kterou najdete v Nastavení (v prototypu <b>http://192.168.4.1</b>, síť <b>ArcheryClock</b>). Zelený nápis <b>● spojeno</b> vpravo nahoře potvrzuje spojení.</li>
+  <li><b>Ovládání chráněné PINem:</b> kdo se připojí, může průběh jen <b>sledovat</b>. Ovládat může jen ten, kdo zadá <b>PIN</b> (výchozí <b>5678</b> – změňte ho v Nastavení). Viz kapitola 4.</li>
+  <li><b>Jeden obsluhující:</b> časomíru obvykle ovládá jeden rozhodčí.</li>
+  <li><b>Program závodu</b> je uložen v <b>předvolbách</b> (časy, počty sad a šípů, řady). Rozhodčí během závodu většinou jen mačká <span class="k p">START</span>; časomíra sama hlídá, která řada a sada následuje.</li>
+  <li><b>Žádná potvrzení při řízení závodu:</b> tlačítka pro průběh závodu reagují okamžitě, protože rozhodčí musí jednat v reálném čase. Potvrzení se objeví jen u tří akcí, které by mohly napáchat škodu: <i>smazání předvolby</i>, <i>načtení jiné předvolby uprostřed závodu</i> a <i>Začít znovu</i> po restartu.</li>
+</ul>
+
+<h1>2. Displej časomíry</h1>
+<p>Displej má tři pozice a umí zobrazit číslice <b>0–9</b>, písmena <b>A, B, C, D</b>, pomlčku <b>-</b> a prázdnou pozici. Na každé řídicí obrazovce aplikace je <b>zrcadlo displeje</b> – černé pole se žlutými číslicemi, které ukazuje přesně to, co je právě na velkém displeji. Zhasnuté segmenty jsou v zrcadle naznačeny jen velmi tmavě.</p>
+<table>
+  <tr><th style="width:52%">Situace</th><th>Na displeji</th></tr>
+  <tr><td>Trénink a kvalifikace – před sadou a mezi sadami</td><td>písmeno řady a číslo sady: <span class="d7">A 1</span> <span class="d7">C 7</span> <span class="d7">C10</span></td></tr>
+  <tr><td>Nástup a střelba (všechny části závodu)</td><td>zbývající sekundy: <span class="d7"> 10</span> … <span class="d7">180</span></td></tr>
+  <tr><td>Přestávka</td><td>zbývající minuty, poslední 2 minuty zbývající sekundy</td></tr>
+  <tr><td>Eliminace a finále – mezi sadami</td><td>nic (prázdný displej)</td></tr>
+  <tr><td>Finále – během sady</td><td>jen čas právě střílející strany</td></tr>
+  <tr><td>Rozstřel po kvalifikaci – mezi koly</td><td>nic (prázdný displej)</td></tr>
+  <tr><td>Dostřel – před a po; kvalifikace dokončena; po restartu do potvrzení</td><td><span class="d7">---</span></td></tr>
+</table>
+<div class="tip">Trénink a kvalifikace vypadají na displeji stejně. Poslední tréninkovou a první soutěžní sadu ohlašuje rozhodčí ústně. Minuty a sekundy přestávky se také neodlišují – střelci je poznají podle rychlosti změny čísla.</div>
+
+<h2>3. Zvukové signály</h2>
+<p>Zvukový signál je součástí času – pípnutí začíná přesně v okamžiku změny na displeji. Malý červený odznak <b>♪×n</b> v rohu zrcadla displeje ukazuje, že právě zní signál (n = počet pípnutí). Délku tónu a mezeru mezi pípnutími nastavíte v Nastavení (kapitola 12).</p>
+<table>
+  <tr><th style="width:52%">Událost</th><th>Signál</th></tr>
+  <tr><td>Začátek nástupu (displej <span class="d7"> 10</span>)</td><td><b>2 pípnutí</b></td></tr>
+  <tr><td>Začátek střelby (displej ukáže plný čas sady)</td><td><b>1 pípnutí</b></td></tr>
+  <tr><td>Konec sady – čas doběhl (změna <span class="d7">  1</span> → <span class="d7">  0</span>)</td><td><b>3 pípnutí</b></td></tr>
+  <tr><td>Konec sady z jakéhokoli jiného důvodu – <i>Ukončit sadu</i>, zrušení během nástupu, poslední PŘEPNOUT ve finále, konec rozstřelu či dostřelu</td><td><b>3 pípnutí</b></td></tr>
+  <tr><td>Pauza</td><td><b>3 pípnutí</b></td></tr>
+  <tr><td>Pokračovat po pauze ve střelbě</td><td><b>1 pípnutí</b></td></tr>
+  <tr><td>Pokračovat po pauze během nástupu (nástup začne znovu)</td><td><b>2 pípnutí</b></td></tr>
+  <tr><td>Přestávka: zbývají 2 minuty / 1 minuta / konec</td><td><b>1 / 2 / 3 pípnutí</b></td></tr>
+  <tr><td>Finále: přepnutí strany (ručně i automaticky)</td><td>bez signálu</td></tr>
+</table>
+
+<h1>4. Základy ovládání</h1>
+<div class="side">
+  <figure><img src="img/m_zavod_idle.png"><figcaption>Obrazovka Závod na mobilu</figcaption></figure>
+  <div>
+    <h3>Horní lišta</h3>
+    <ul>
+      <li><b>malé zrcadlo displeje</b> – je vidět na každé obrazovce, i v Předvolbách,</li>
+      <li><b>název načtené předvolby</b> (při práci v Eliminaci a Finále název jejich předvolby),</li>
+      <li><b>stav</b>: <i>Klid</i>, nebo co právě běží (např. <i>Běží: Kvalifikace · sada 7 · řada CD</i>),</li>
+      <li><b>● spojeno</b> – spojení s časomírou,</li>
+      <li><b>štítek role</b>: <span class="k" style="background:#fff3c4;border-color:#8a6d00">🔒 Sledování</span> nebo <span class="k" style="background:#e6f4e7;border-color:#2e7d32">🔓 Ovládání</span>.</li>
+    </ul>
+    <h3>Navigace</h3>
+    <p>Šest položek: <b>Závod, Přestávka, Eliminace, Finále, Předvolby, Nastavení</b>. Na mobilu jsou dole jako ikony, na tabletu a notebooku vlevo.</p>
+    <h3>Zámek během odpočtu</h3>
+    <p>Když běží odpočet, ostatní položky navigace zešednou a nelze na ně přejít („Nejdřív ukonči běžící odpočet“). Tím se zabrání omylu uprostřed sady. Zešednou i tlačítka, která během odpočtu nemají smysl (Dostřel, Rozstřel, Upravit pozici).</p>
+    <h3>Nadpis a podnadpis</h3>
+    <p>Nadpis říká, v jaké části závodu jste (<i>Trénink</i>, <i>Kvalifikace</i>, <i>Rozstřel</i>…), podnadpis přesnou pozici – např. <i>Kvalifikace · sada 7 · řada CD</i>.</p>
+  </div>
+</div>
+<h2>Ovládání a sledování – PIN</h2>
+<div class="shots">
+  <figure class="m s"><img src="img/m_viewer_run.png"><figcaption>Sledující: jen průběh, bez ovládání</figcaption></figure>
+  <figure class="m s"><img src="img/m_pin.png"><figcaption>Zadání PINu</figcaption></figure>
+  <figure class="m s"><img src="img/m_pin_err.png"><figcaption>Nesprávný PIN</figcaption></figure>
+</div>
+<ul>
+  <li>Každé nově připojené zařízení je <b>sledující</b>: vidí zrcadlo displeje, pozici, stav (Nástup / Střelba / POZASTAVENO) a ve finále karty stran. Ovládací tlačítka nemá; v navigaci jsou jen Závod, Přestávka, Eliminace a Finále. Sledovat může kdokoli připojený k Wi-Fi časomíry – např. ředitel závodu nebo trenéři.</li>
+  <li>Pro ovládání klepněte na <span class="k p">🔓 Ovládat – zadat PIN</span> (nebo na štítek <b>🔒 Sledování</b> nahoře), zadejte PIN na velké klávesnici a stiskněte <span class="k p">OK</span>. Štítek se změní na <b>🔓 Ovládání</b> a objeví se všechna tlačítka.</li>
+  <li>Po <b>5 chybných pokusech</b> se zadávání PINu na <b>30 s</b> zablokuje.</li>
+  <li>Zařízení si oprávnění pamatuje – po výpadku Wi-Fi nebo obnovení stránky nemusíte PIN zadávat znovu. Platí, dokud se PIN nezmění nebo dokud v Nastavení nestisknete <b>Přestat ovládat</b>.</li>
+  <li>PIN může zadat i více zařízení (např. záložní mobil); všechna pak mohou ovládat.</li>
+</ul>
+<div class="warn">Výchozí PIN <b>5678</b> zná každý, kdo četl tento manuál. Před prvním závodem ho v Nastavení změňte.</div>
+
+<h3>Společná tlačítka během odpočtu</h3>
+<table>
+  <tr><th style="width:32%">Tlačítko</th><th>Co udělá</th></tr>
+  <tr><td><span class="k">⏸ Pauza</span></td><td>Zastaví odpočet (3 pípnutí). Pod displejem se objeví <b>POZASTAVENO</b>, tlačítko se změní na <span class="k">▶ Pokračovat</span>. Slouží pro mimořádné události.</td></tr>
+  <tr><td><span class="k">▶ Pokračovat</span></td><td><b>Pauza ve střelbě:</b> odpočet pokračuje od hodnoty, kterou měl při zastavení (1 pípnutí).<br><b>Pauza během nástupu:</b> nástup se spustí <b>celý znovu</b> od začátku (2 pípnutí).</td></tr>
+  <tr><td><span class="k d">■ Ukončit sadu</span></td><td><b>Během střelby:</b> sada skončí (3 pípnutí) a program se posune dál.<br><b>Během nástupu:</b> sada se <b>zruší</b> (3 pípnutí), pozice se neposune a <span class="k p">START</span> spustí stejnou sadu znovu i s celým nástupem.</td></tr>
+</table>
+
+<h1>5. Předvolby</h1>
+<p>Předvolba je uložený program části závodu. Jsou tři druhy, každý s vlastní <b>načtenou předvolbou</b>:</p>
+<table>
+  <tr><th style="width:20%">Druh</th><th>Obsahuje</th></tr>
+  <tr><td><b>Kvalifikace</b></td><td>počet řad (1 nebo 2), sekund na šíp, šípů v sadě, tréninkových sad, kvalifikačních sad, po které sadě nabídnout přestávku, dobu nástupu</td></tr>
+  <tr><td><b>Eliminace</b></td><td>kategorii (jednotlivci / týmy / mix týmy), sekund na šíp, šípů v sadě, tréninkových sad, dobu nástupu</td></tr>
+  <tr><td><b>Finále</b></td><td>kategorii, sekund na šíp, šípů v sadě (na jednu stranu), dobu nástupu</td></tr>
+</table>
+<p>Počet šípů v <b>rozstřelu</b> se nenastavuje: jednotlivci vždy 1 šíp, družstva tolik šípů, kolik má družstvo členů (týmy 3, mix 2). Délka rozstřelu = šípy × sekund na šíp.</p>
+
+<h2>Vestavěné předvolby</h2>
+<table>
+  <tr><th>Předvolba</th><th>Obsah</th></tr>
+  <tr><td>Kvalifikace – terčová</td><td>1 řada · 3 tréninkové + 12 kvalifikačních sad · 6 šípů · sada 180 s · přestávka po 6. sadě</td></tr>
+  <tr><td>Kvalifikace – halová</td><td>1 řada · 3 + 20 sad · 3 šípy · sada 90 s · přestávka po 10. sadě</td></tr>
+  <tr><td>Eliminace – jednotlivci / týmy / mix týmy</td><td>trénink 2 sady · 3 šípy, 90 s / 6 šípů, 120 s / 4 šípy, 80 s</td></tr>
+  <tr><td>Finále – jednotlivci / týmy / mix týmy</td><td>20 s na šíp střídavě, 3 šípy / 6 šípů, 120 s na stranu / 4 šípy, 80 s na stranu</td></tr>
+</table>
+<p>Vestavěné předvolby jsou označené <b>zámkem 🔒</b> a <b>béžovým pozadím</b>. Nelze je upravit ani smazat, jen <b>načíst</b> a <b>duplikovat</b> – standardní hodnoty podle pravidel tak zůstanou vždy k dispozici. Pro odlišný závod (para, 2 řady, jiný počet sad) vestavěnou předvolbu zduplikujte a kopii upravte.</p>
+<p>Při <b>prvním spuštění</b> se načtou <i>Kvalifikace – terčová</i>, <i>Eliminace – jednotlivci</i> a <i>Finále – jednotlivci</i>. Při každém dalším spuštění se načtou naposledy použité předvolby.</p>
+
+<h2>Seznam předvoleb</h2>
+<div class="shots">
+  <figure class="m s"><img src="img/m_predvolby_closed.png"><figcaption>Mobil – sbalený seznam</figcaption></figure>
+  <figure class="m s"><img src="img/m_predvolby.png"><figcaption>Klepnutím se položka rozbalí</figcaption></figure>
+</div>
+<ul>
+  <li><b>Barvy pozadí:</b> <span style="background:#d3e3fa;padding:0 4px">modrá</span> = načtená předvolba, <span style="background:#efe5cf;padding:0 4px">béžová</span> = vestavěná, bílá = vlastní. U načtené vestavěné předvolby má přednost modrá, zámek zůstává.</li>
+  <li><b>Mobil a tablet:</b> položka ukazuje název a krátký popis (řady · sady · šípy · délka sady). <b>Klepnutím</b> na položku se rozbalí tlačítka, dalším klepnutím se sbalí.</li>
+  <li><b>Notebook:</b> každá položka ukazuje úplný souhrn a tlačítka jsou vidět rovnou (viz kapitola 13).</li>
+  <li>Zobrazují se jen <b>použitelná tlačítka</b>: vestavěná předvolba nemá Upravit ani Smazat, načtená předvolba nemá Načíst ani Smazat.</li>
+</ul>
+<table>
+  <tr><th style="width:26%">Tlačítko</th><th>Co udělá</th></tr>
+  <tr><td><span class="k p">Načíst</span></td><td>Načte předvolbu a přejde na příslušnou obrazovku; program začne od začátku. Je-li závod rozběhnutý, časomíra se nejdřív zeptá.</td></tr>
+  <tr><td><span class="k">Upravit</span></td><td>Otevře editor (jen vlastní předvolby).</td></tr>
+  <tr><td><span class="k">Duplikovat</span></td><td>Otevře editor s kopií („… (kopie)“), kterou můžete přejmenovat a upravit.</td></tr>
+  <tr><td><span class="k d">Smazat</span></td><td>Smaže vlastní předvolbu po potvrzení.</td></tr>
+  <tr><td><span class="k">+ Nová předvolba</span></td><td>Pod každou sekcí; založí novou předvolbu s výchozími hodnotami.</td></tr>
+</table>
+
+<h2>Editor předvolby</h2>
+<div class="shots">
+  <figure class="m s"><img src="img/m_editor_q.png"><figcaption>Editor předvolby kvalifikace</figcaption></figure>
+  <figure class="m s"><img src="img/m_editor_e.png"><figcaption>Editor předvolby eliminace</figcaption></figure>
+</div>
+<ul>
+  <li>Hodnoty se mění tlačítky <span class="k">−</span> a <span class="k">+</span>. Název musí být vyplněný a jedinečný.</li>
+  <li><b>Kvalifikace:</b> přepínač <b>Řad 1 | 2</b>. Při dvou řadách editor ukáže pořadí: lichá sada <b>AB → CD</b>, sudá sada <b>CD → AB</b>.</li>
+  <li><b>Eliminace a finále:</b> volba <b>kategorie</b> doplní výchozí hodnoty podle pravidel; pak je lze dál upravit (např. pro para lukostřelce).</li>
+  <li><b>Uložit</b> uloží předvolbu; je-li právě načtená, program její části začne od začátku.</li>
+</ul>
+
+<h1>6. Závod – trénink a kvalifikace</h1>
+<p>Obrazovka <b>Závod</b> řídí trénink a kvalifikaci podle načtené předvolby kvalifikace.</p>
+<div class="shots">
+  <figure class="m"><img src="img/m_zavod_idle.png"><figcaption>Před sadou: displej ukazuje řadu a sadu</figcaption></figure>
+  <figure class="m"><img src="img/m_zavod_prep.png"><figcaption>Nástup (10 s)</figcaption></figure>
+  <figure class="m"><img src="img/m_zavod_run.png"><figcaption>Střelba</figcaption></figure>
+</div>
+<h2>Průběh sady</h2>
+<ol>
+  <li>Displej ukazuje řadu a sadu, která bude střílet (např. <span class="d7">C 7</span>).</li>
+  <li>Stiskněte <span class="k p">START</span>. Začne <b>nástup</b> (10 s, 2 pípnutí).</li>
+  <li>Po nástupu začne <b>střelba</b> (1 pípnutí) – displej ukazuje zbývající sekundy.</li>
+  <li>Když čas doběhne, zazní <b>3 pípnutí</b>. Program se sám posune na další řadu nebo sadu a displej ukáže, kdo střílí dál.</li>
+  <li>Když všichni dostřílí dřív, stiskněte <span class="k d">■ Ukončit sadu</span> (3 pípnutí).</li>
+</ol>
+<h2>Dvě řady</h2>
+<p>Při předvolbě se 2 řadami střílí každou sadu nejdřív jedna řada, pak druhá: <b>lichá sada AB → CD, sudá sada CD → AB</b>. Časomíra střídání hlídá sama; vy jen mačkáte START. Displej vždy ukazuje písmeno řady, která jde na čáru: <span class="d7">A 7</span>, pak <span class="d7">C 7</span>, pak <span class="d7">C 8</span>, <span class="d7">A 8</span>…</p>
+<h2>Pauza</h2>
+<div class="side">
+  <figure><img src="img/m_zavod_pause.png"><figcaption>Pozastavená střelba</figcaption></figure>
+  <div>
+    <p>Při mimořádné události (zranění, nebezpečí na střelnici, zvíře na dráze…) stiskněte <span class="k">⏸ Pauza</span>. Odpočet se zastaví (3 pípnutí) a pod displejem svítí <b>POZASTAVENO – Střelba</b>.</p>
+    <p>Až je vše v pořádku, stiskněte <span class="k">▶ Pokračovat</span> – střelba pokračuje od zastaveného času (1 pípnutí).</p>
+    <p>Pauza během <b>nástupu</b> funguje jinak: po Pokračovat se nástup spustí znovu celý (2 pípnutí), aby měli všichni stejný čas na příchod k čáře.</p>
+  </div>
+</div>
+<h2>Přestávka podle předvolby</h2>
+<div class="side">
+  <figure><img src="img/m_zavod_break.png"><figcaption>Nabídka přestávky po 6. sadě</figcaption></figure>
+  <div>
+    <p>Po sadě, za kterou je v předvolbě naplánovaná přestávka, se objeví žlutý panel <b>„Po 6. sadě je naplánovaná přestávka“</b>:</p>
+    <ul>
+      <li><span class="k p">Nastavit přestávku</span> – přejde na obrazovku Přestávka (kapitola 8),</li>
+      <li><span class="k">Přeskočit</span> – panel zmizí a závod pokračuje.</li>
+    </ul>
+  </div>
+</div>
+<h2>Upravit pozici</h2>
+<div class="side">
+  <figure><img src="img/m_zavod_pos.png"><figcaption>Ruční oprava pozice</figcaption></figure>
+  <div>
+    <p>Na závodech se omyly v ovládání stávají. Rozbalovací panel <b>▸ Upravit pozici</b> (mezi sadami) umožňuje ručně nastavit, kde program je:</p>
+    <ul>
+      <li><b>Fáze</b> ◀ ▶ – Trénink / Kvalifikace,</li>
+      <li><b>Sada</b> ◀ ▶ – číslo sady,</li>
+      <li><b>Řada</b> AB | CD (jen při 2 řadách) – nastavuje se <b>nezávisle</b> na sadě. Lze tak pokračovat i uprostřed sady, např. sada 2, řada CD.</li>
+    </ul>
+    <p>Zrcadlo displeje (a velký displej) se mění okamžitě, takže hned vidíte výsledek.</p>
+  </div>
+</div>
+<h2>Po skončení kvalifikace</h2>
+<div class="shots">
+  <figure class="m"><img src="img/m_zavod_done.png"><figcaption>Kvalifikace dokončena</figcaption></figure>
+  <figure class="m"><img src="img/m_zavod_qso.png"><figcaption>Rozstřel po kvalifikaci</figcaption></figure>
+</div>
+<p>Po poslední kvalifikační sadě ukáže displej <span class="d7">---</span> a obrazovka nabídne tlačítka v tomto pořadí:</p>
+<table>
+  <tr><th style="width:26%">Tlačítko</th><th>Kdy a co</th></tr>
+  <tr><td><span class="k">↺ Dostřel</span></td><td>Dokončení sady, např. po odraženém šípu (kapitola 7). Je k dispozici i během závodu.</td></tr>
+  <tr><td><span class="k">Rozstřel</span></td><td><b>Volitelný rozstřel o postup do eliminací.</b> Pokud má na hranici postupu (např. 32 ze 40) víc závodníků stejný nástřel. Jeden šíp, čas na šíp z kvalifikace, nástup a signály jako u sady. Kol může být libovolně mnoho – každé spustíte znovu tlačítkem Rozstřel; podnadpis ukazuje <i>Rozstřel na 1 šíp · kolo n</i>. Mezi koly je displej prázdný. Tlačítko je aktivní až po poslední kvalifikační sadě a nic se nespouští samo.</td></tr>
+  <tr><td><span class="k">Eliminace</span> <span class="k">Finále</span></td><td>Přechod do další části závodu.</td></tr>
+  <tr><td><span class="k">Další kvalifikace</span></td><td>Na velkých závodech se střílí několik kvalifikačních kol po sobě s různými závodníky. Tlačítko spustí program znovu od začátku podle načtené předvolby (trénink, pak kvalifikace od sady 1). Má-li další kolo jiné parametry, načtěte předtím jinou předvolbu.</td></tr>
+</table>
+<div class="tip">Omylem spuštěný rozstřel nebo krok navíc vrátíte v <b>Upravit pozici</b> šipkou Sada ◀ – program se vrátí na poslední kvalifikační sadu.</div>
+
+<h1>7. Dostřel</h1>
+<p>Dostřel slouží k dokončení nedokončené sady (např. po odraženém šípu nebo poruše vybavení). Otevírá se tlačítkem <span class="k">↺ Dostřel</span> na obrazovkách <b>Závod</b> a <b>Eliminace</b>. <b>Ve finále se dostřely nedělají.</b> Dostřel nemění pozici programu – po něm závod pokračuje řadou, která měla následovat.</p>
+<div class="shots">
+  <figure class="m"><img src="img/m_dostrel.png"><figcaption>Volba času dostřelu</figcaption></figure>
+  <figure class="m"><img src="img/m_dostrel_run.png"><figcaption>Běžící dostřel</figcaption></figure>
+</div>
+<ol>
+  <li><b>Čas na dostřel (sekundy):</b> rychlé volby jsou násobky času na šíp – 1 šíp, 2 šípy … až počet šípů v sadě (terčová 30 / 60 / … / 180 s, halová 30 / 60 / 90 s, eliminace týmů 20 / 40 / … / 120 s).</li>
+  <li>Nebo zadejte <b>vlastní čas</b> číslem či tlačítky −/+ (po 5 s). Maximum je délka jedné sady v dané části závodu; při neplatném čísle je START neaktivní.</li>
+  <li><span class="k p">START</span> spustí nástup a dostřel se stejnými signály jako u sady.</li>
+  <li>Po skončení: <span class="k">Další dostřel</span>, nebo <span class="k p">← Zpět</span> na obrazovku, odkud jste přišli.</li>
+</ol>
+
+<h1>8. Přestávka</h1>
+<div class="shots">
+  <figure class="m"><img src="img/m_prestavka.png"><figcaption>Nastavení přestávky</figcaption></figure>
+  <figure class="m"><img src="img/m_prestavka_run.png"><figcaption>Běžící přestávka</figcaption></figure>
+</div>
+<ul>
+  <li><b>Délka přestávky (minuty):</b> rychlé volby <b>10, 15, 20, 1h</b>, nebo libovolné číslo 1–999 minut.</li>
+  <li><span class="k p">START PŘESTÁVKY</span> – displej ukazuje zbývající <b>minuty</b>.</li>
+  <li>Při <b>2:00</b> zazní 1 pípnutí a displej začne ukazovat <b>sekundy</b>; při <b>1:00</b> 2 pípnutí; při <b>0</b> 3 pípnutí.</li>
+  <li>Během přestávky lze čas upravit tlačítky <span class="k">−1 min</span> / <span class="k">+1 min</span> nebo přestávku ukončit <span class="k d">■ Ukončit přestávku</span>.</li>
+  <li>Po skončení se vraťte tlačítkem <span class="k p">← Zpět na Závod</span>; displej ukazuje další řadu a sadu.</li>
+</ul>
+
+<h1>9. Eliminace</h1>
+<p>Obrazovka <b>Eliminace</b> se řídí načtenou předvolbou eliminace (kategorie, časy, počet tréninkových sad). Střílí se na jednu řadu a <b>mezi sadami je displej prázdný</b>.</p>
+<div class="shots">
+  <figure class="m s"><img src="img/m_elim_train.png"><figcaption>Trénink týmů, otevřené Upravit pozici</figcaption></figure>
+  <figure class="m s"><img src="img/m_elim.png"><figcaption>Zápasy – před sadou</figcaption></figure>
+  <figure class="m s"><img src="img/m_elim_run.png"><figcaption>Zápasy – střelba</figcaption></figure>
+</div>
+<ul>
+  <li><b>Program:</b> nejdřív tréninkové sady z předvolby (obvykle 2), potom automaticky <b>Zápasy</b>. Tréninková sada je stejná jako eliminační sada dané kategorie (jednotlivci 3 šípy, týmy 6 šípů / 120 s, mix 4 šípy / 80 s).</li>
+  <li><span class="k p">START</span> spustí nástup a sadu. Během sady <span class="k">Pauza</span> a <span class="k d">Ukončit sadu</span> jako v kvalifikaci.</li>
+  <li><span class="k">Rozstřel</span> (jen ve fázi Zápasy) spustí rozstřel: jednotlivci 1 šíp, týmy 3 šípy / 60 s, mix 2 šípy / 40 s. Počítadlo sad se nemění.</li>
+  <li><span class="k">Další kolo</span> vynuluje počítadlo sad pro nové kolo zápasů.</li>
+  <li><span class="k">↺ Dostřel</span> – kapitola 7.</li>
+  <li><b>Upravit pozici:</b> Fáze ◀ ▶ (Trénink / Zápasy) a Sada ◀ ▶.</li>
+</ul>
+
+<h1>10. Finále</h1>
+<p>Ve finále se střílí <b>střídavě</b>. Obrazovka <b>Finále</b> se řídí načtenou předvolbou finále; kategorie a časy se na obrazovce nevybírají. Na displeji je vždy jen čas strany, která právě střílí.</p>
+<div class="shots">
+  <figure class="m s"><img src="img/m_fin_idle.png"><figcaption>Před sadou</figcaption></figure>
+  <figure class="m s"><img src="img/m_fin_ind_run.png"><figcaption>Jednotlivci – střílí strana 2</figcaption></figure>
+  <figure class="m s"><img src="img/m_fin_run.png"><figcaption>Týmy – banky času</figcaption></figure>
+</div>
+<h2>Před sadou</h2>
+<ul>
+  <li><b>Začíná: Strana 1 | Strana 2</b> – kdo zahajuje sadu (mění se každou sadu).</li>
+  <li><span class="k p">START</span> – nástup a pak čas strany, která začíná.</li>
+  <li><span class="k">Rozstřel</span> – spustí finálový rozstřel; <span class="k">Další zápas</span> – vynuluje počítadlo sad.</li>
+</ul>
+<h2>Během sady</h2>
+<ul>
+  <li>Dvě karty ukazují <b>Strana 1</b> a <b>Strana 2</b>: zbývající čas a počet vystřelených šípů. Střílející strana má silný modrý rámeček a šipku ▶.</li>
+  <li><span class="k p">PŘEPNOUT ⇄</span> (velké tlačítko) – po výstřelu předá čas soupeři. Přepnutí je bez zvukového signálu. Během pauzy PŘEPNOUT nefunguje.</li>
+  <li>Když straně vyprší čas, časomíra přepne na soupeře <b>sama</b> (bez signálu).</li>
+  <li>PŘEPNOUT po <b>posledním šípu</b> sadu ukončí (3 pípnutí). Konec lze vynutit i tlačítkem <span class="k d">■ Ukončit sadu</span>.</li>
+  <li><span class="k">Pauza</span> / <span class="k">Pokračovat</span> fungují pro jednotlivce i družstva; po pokračování běží dál čas strany, která střílela.</li>
+</ul>
+<table>
+  <tr><th style="width:18%">Kategorie</th><th>Sada</th><th>Rozstřel</th></tr>
+  <tr><td>Jednotlivci</td><td>3 šípy na stranu, střídá se po <b>každém šípu</b>. Po přepnutí dostane střelec na další šíp vždy <b>celých 20 s</b>; zbytek z předchozího šípu propadá. Karta čekající strany proto ukazuje 0:20.</td><td>1 šíp na stranu, 20 s</td></tr>
+  <tr><td>Týmy</td><td>Každá strana má <b>banku 120 s</b> na 6 šípů, přepíná se po 3 šípech. Karta čekající strany ukazuje zbytek její banky.</td><td>každé družstvo vystřelí 3 šípy najednou za 60 s, pak druhé</td></tr>
+  <tr><td>Mix týmy</td><td>Banka <b>80 s</b> na 4 šípy, přepíná se po 2 šípech.</td><td>2 šípy za 40 s na družstvo</td></tr>
+</table>
+
+<h1>11. Obnovení po výpadku (restart)</h1>
+<div class="side">
+  <figure><img src="img/m_restart.png"><figcaption>Dialog po restartu časomíry</figcaption></figure>
+  <div>
+    <p>Pokud se časomíra uprostřed závodu restartuje (výpadek proudu, odpojení napájení), po zapnutí si pamatuje, kde závod byl. Displej ukazuje <span class="d7">---</span> a v aplikaci se objeví dialog <b>Závod byl přerušen</b> s načtenou předvolbou a uloženou pozicí.</p>
+    <ol>
+      <li>Zkontrolujte pozici. Pokud nesedí, opravte ji šipkami <b>Fáze</b>, <b>Sada</b> a přepínačem <b>Řada</b> – stejně jako v Upravit pozici.</li>
+      <li><span class="k p">Pokračovat</span> – závod pokračuje z této pozice, displej ukáže řadu a sadu.</li>
+      <li><span class="k">Začít znovu</span> – program začne od začátku (po potvrzení).</li>
+    </ol>
+  </div>
+</div>
+
+<h1>12. Nastavení a servis</h1>
+<div class="side">
+  <figure><img src="img/m_nastaveni.png"><figcaption>Nastavení a servis</figcaption></figure>
+  <div>
+    <p>Nastavení vidí jen ovládající zařízení. Všechny změny platí <b>okamžitě</b>, uloží se do časomíry a načtou se při každém zapnutí.</p>
+    <h3>Bzučák</h3>
+    <ul>
+      <li><b>Délka tónu</b> a <b>Mezera mezi pípnutími</b> v milisekundách (−/+ po 50 ms, 100–2000 ms).</li>
+      <li>Tlačítka <span class="k">1×</span> <span class="k">2×</span> <span class="k">3×</span> přehrají signál s aktuálním nastavením – vyzkoušejte si, co se vám nejvíc líbí.</li>
+      <li><span class="k">Výchozí hodnoty</span> vrátí tón 600 ms a mezeru 400 ms. Tyto hodnoty platí i tehdy, kdyby se soubor s nastavením poškodil.</li>
+    </ul>
+    <h3>Test displeje</h3>
+    <p><i>Projít všechny znaky</i> postupně rozsvítí všechny segmenty a znaky (888, 0–9, A–D, ---, prázdno). Před závodem tak ověříte, že žádný segment nechybí.</p>
+    <h3>Přístup – PIN</h3>
+    <ul>
+      <li>Zadejte <b>nový PIN</b> (4–8 číslic) dvakrát a stiskněte <span class="k p">Uložit nový PIN</span>. Ostatní ovládající zařízení se přepnou na sledování a musí zadat nový PIN; vaše zařízení ovládá dál.</li>
+      <li><span class="k">🔒 Přestat ovládat (jen sledovat)</span> – např. když půjčujete telefon.</li>
+    </ul>
+    <h3>Systém</h3>
+    <p>Verze, adresa pro připojení, název Wi-Fi a počet připojených zařízení (kolik ovládá a kolik sleduje). <b>Simulovat restart Pi</b> je jen v prototypu.</p>
+  </div>
+</div>
+<div class="tip">Doporučení: před každým závodem otestujte bzučák i displej – nejlépe s někým u terčů, kdo potvrdí, že signál je slyšet.</div>
+<div class="warn"><b>Zapomenutý PIN:</b> vložte do časomíry USB flash disk s prázdným souborem <b>arclock-reset-pin</b> a časomíru zapněte – PIN se nastaví zpět na 5678, předvolby i ostatní nastavení zůstanou.</div>
+
+<h1>13. Mobil, tablet a notebook</h1>
+<p>Funkce jsou na všech zařízeních stejné; liší se rozložení a velikost ovládacích prvků. Rozložení se volí samo podle šířky okna prohlížeče.</p>
+<table>
+  <tr><th style="width:16%">Zařízení</th><th style="width:20%">Šířka okna</th><th>Rozložení</th></tr>
+  <tr><td>Mobil</td><td>do 760 px</td><td>navigace dole, jeden sloupec, kompaktní seznam předvoleb s rozbalováním</td></tr>
+  <tr><td>Tablet</td><td>760–1050 px</td><td>navigace vlevo, jeden sloupec, větší písmo; tlačítka aspoň 58 px vysoká s mezerami aspoň 14 px, aby se prstem netrefilo vedlejší; obrazovky pro řízení závodu se vejdou bez posouvání</td></tr>
+  <tr><td>Notebook</td><td>od 1050 px</td><td>navigace vlevo, Závod / Eliminace / Finále / Dostřel / Přestávka ve <b>dvou sloupcích</b> (vlevo velké zrcadlo displeje, vpravo ovládání), největší písmo a tlačítka (76 px, START 140 px), seznam předvoleb s úplným souhrnem a tlačítky bez rozbalování</td></tr>
+</table>
+<div class="warn"><b>Venku na slunci:</b> všechny velikosti jsou navržené pro lesklý displej na slunci a vratký stolek – vysoký kontrast, téměř černý text, tlusté okraje a velké cíle pro prst i myš. Tablet otočený na šířku (nad 1050 px) dostane rozložení notebooku.</div>
+
+<h2>Tablet</h2>
+<div class="shots">
+  <figure class="t" style="width:84mm"><img src="img/t_zavod_pos.png" style="width:84mm"><figcaption>Tablet – Závod s otevřeným Upravit pozici</figcaption></figure>
+  <figure class="t" style="width:84mm"><img src="img/t_fin_run.png" style="width:84mm"><figcaption>Tablet – finále týmů</figcaption></figure>
+</div>
+<figure class="t"><img src="img/t_predvolby_closed.png" style="width:100mm"><figcaption>Tablet – seznam předvoleb (rozbaluje se klepnutím jako na mobilu)</figcaption></figure>
+<div class="shots">
+  <figure class="t" style="width:84mm"><img src="img/t_viewer_run.png" style="width:84mm"><figcaption>Tablet – sledující</figcaption></figure>
+  <figure class="t" style="width:84mm"><img src="img/t_pin.png" style="width:84mm"><figcaption>Tablet – zadání PINu</figcaption></figure>
+</div>
+
+<h2>Notebook</h2>
+<figure class="n"><img src="img/n_zavod_run.png"><figcaption>Notebook – Závod během střelby: vlevo zrcadlo displeje, vpravo ovládání</figcaption></figure>
+<figure class="n"><img src="img/n_fin_run.png"><figcaption>Notebook – finále týmů</figcaption></figure>
+<figure class="n"><img src="img/n_elim.png"><figcaption>Notebook – Eliminace</figcaption></figure>
+<figure class="n"><img src="img/n_dostrel.png"><figcaption>Notebook – Dostřel</figcaption></figure>
+<figure class="n"><img src="img/n_prestavka_run.png"><figcaption>Notebook – běžící přestávka</figcaption></figure>
+<figure class="n"><img src="img/n_viewer_run.png"><figcaption>Notebook – sledující</figcaption></figure>
+<figure class="n"><img src="img/n_nastaveni.png" style="width:130mm"><figcaption>Notebook – Nastavení</figcaption></figure>
+<figure class="n"><img src="img/n_predvolby.png" style="width:130mm"><figcaption>Notebook – seznam předvoleb s úplným souhrnem; tlačítka jsou vidět rovnou a mají pevné sloupce</figcaption></figure>
+
+<h1>14. Typický závodní den</h1>
+<h3>Před závodem</h3>
+<ol>
+  <li>Zapněte časomíru, připojte mobil / tablet / notebook a zkontrolujte <b>● spojeno</b>.</li>
+  <li>Zadejte <b>PIN</b> – štítek nahoře se změní na <b>🔓 Ovládání</b>. Při prvním použití změňte výchozí PIN v Nastavení.</li>
+  <li><b>Nastavení:</b> otestujte bzučák a displej.</li>
+  <li><b>Předvolby:</b> načtěte předvolbu kvalifikace (případně si připravte vlastní – 2 řady, para časy…), eliminace a finále. Načtená předvolba je modrá.</li>
+  <li><b>Závod:</b> displej ukazuje <span class="d7">A 1</span> – první tréninková sada.</li>
+</ol>
+<h3>Trénink a kvalifikace</h3>
+<ol>
+  <li>Pro každou řadu a sadu stiskněte <span class="k p">START</span>; čas doběhne sám, nebo ho ukončete <span class="k d">Ukončit sadu</span>.</li>
+  <li>Po posledním tréninku ohlaste ústně začátek kvalifikace (displej znovu začíná od sady 1).</li>
+  <li>Po naplánované sadě nastavte <b>přestávku</b> nebo ji přeskočte.</li>
+  <li>Po kvalifikaci případně <b>Rozstřel</b> o postup, <b>Další kvalifikace</b>, nebo přechod na <b>Eliminace</b> / <b>Finále</b>.</li>
+</ol>
+<h3>Eliminace a finále</h3>
+<ol>
+  <li>Eliminace: tréninkové sady, pak zápasy; <b>Rozstřel</b> a <b>Další kolo</b> podle potřeby.</li>
+  <li>Finále: zvolte, kdo <b>začíná</b>, <span class="k p">START</span>, po každém šípu (u družstev po polovině šípů) <span class="k p">PŘEPNOUT</span>; mezi zápasy <b>Další zápas</b>.</li>
+</ol>
+
+<h2>15. Co dělat, když…</h2>
+<table>
+  <tr><th style="width:38%">Situace</th><th>Řešení</th></tr>
+  <tr><td>Omylem jsem stiskl START</td><td>Během nástupu stiskněte <span class="k d">Ukončit sadu</span> – sada se zruší (3 pípnutí) a pozice se neposune.</td></tr>
+  <tr><td>Sada skončila omylem / program je o krok napřed nebo pozadu</td><td><b>Upravit pozici</b>: nastavte fázi, sadu a řadu.</td></tr>
+  <tr><td>Mimořádná událost na střelnici</td><td><span class="k">Pauza</span> (3 pípnutí), po vyřešení <span class="k">Pokračovat</span> (1 pípnutí, čas běží dál).</td></tr>
+  <tr><td>Střelec nedokončil sadu (odražený šíp, porucha)</td><td><span class="k">↺ Dostřel</span> na Závodu nebo v Eliminaci, zvolte počet šípů, START.</td></tr>
+  <tr><td>Shodný nástřel na hranici postupu</td><td>Po kvalifikaci <span class="k">Rozstřel</span>, opakovat dle potřeby.</td></tr>
+  <tr><td>Nejde přejít na jinou obrazovku</td><td>Běží odpočet – nejdřív ho ukončete (nebo počkejte na konec).</td></tr>
+  <tr><td>Časomíra se restartovala</td><td>Dialog <b>Závod byl přerušen</b>: zkontrolujte pozici a stiskněte Pokračovat.</td></tr>
+  <tr><td>Potřebuji jiné časy (para, jiný počet sad)</td><td>Předvolby: <b>Duplikovat</b> vestavěnou předvolbu, upravit, uložit, <b>Načíst</b>.</td></tr>
+  <tr><td>Nevidím žádná ovládací tlačítka</td><td>Zařízení je jen sledující (štítek <b>🔒 Sledování</b>). Klepněte na <b>Ovládat – zadat PIN</b>.</td></tr>
+  <tr><td>Zapomněl jsem PIN</td><td>USB flash disk se souborem <b>arclock-reset-pin</b>, zapnout časomíru → PIN 5678 (kapitola 12).</td></tr>
+  <tr><td>Chci jiný zvuk bzučáku</td><td>Nastavení → Bzučák: délka tónu a mezera, vyzkoušet tlačítky 1× / 2× / 3×.</td></tr>
+  <tr><td>Chybí tlačítko Upravit nebo Smazat</td><td>Jde o vestavěnou (zámek) nebo právě načtenou předvolbu – takové nelze upravit/smazat.</td></tr>
+</table>
+
+</body>
+</html>

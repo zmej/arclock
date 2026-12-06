@@ -1,0 +1,7 @@
+/_build/
+/cover/
+/deps/
+/doc/
+/_data/
+erl_crash.dump
+*.ez
