@@ -832,96 +832,106 @@ defmodule ArclockWeb.Screens do
 
     ~H"""
     <h1>Nastavení a servis</h1>
-    <h2>Bzučák</h2>
-    <div class="seg" id="buz-mute">
-      <button class={!@buzzer_muted && "on"} phx-click="buzmute" phx-value-v="0">🔊 Zapnutý</button>
-      <button class={@buzzer_muted && "on"} phx-click="buzmute" phx-value-v="1">🔇 Vypnutý</button>
-    </div>
-    <p class="note">
-      Vypnutí je jen pro zkoušení (např. doma). Neukládá se – po restartu časomíry
-      je bzučák vždy zapnutý. Displej i odpočet běží normálně; pípání lze
-      poslouchat v prohlížeči (zaškrtávátko níže).
-    </p>
-    <.stepper
-      label="Délka tónu"
-      hint="ms"
-      val={@tone}
-      event="cfgstep"
-      key="tone"
-      step={50}
-      can_down={@tone > 100}
-      can_up={@tone < 2000}
-    />
-    <.stepper
-      label="Mezera mezi pípnutími"
-      hint="ms"
-      val={@gap}
-      event="cfgstep"
-      key="gap"
-      step={50}
-      can_down={@gap > 100}
-      can_up={@gap < 2000}
-    />
-    <div class="row" style="margin-top:12px">
-      <button :for={i <- 1..3} class="btn grow" phx-click="tbeep" phx-value-v={i}>{i}×</button>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <button class="btn grow" phx-click="cfgdef" disabled={@tone == 600 and @gap == 400}>
-        Výchozí hodnoty (600 / 400 ms)
-      </button>
-    </div>
-    <p class="note">Změna platí okamžitě a uloží se do časomíry.</p>
-    <label class="sound" id="sound-wrap" phx-update="ignore">
-      <input type="checkbox" id="sound" phx-hook="Sound" /> Pípání přehrávat i v tomto zařízení
-    </label>
+    <div class="set-cols">
+      <section>
+        <h2>Bzučák</h2>
+        <div class="seg" id="buz-mute">
+          <button class={!@buzzer_muted && "on"} phx-click="buzmute" phx-value-v="0">🔊 Zapnutý</button>
+          <button class={@buzzer_muted && "on"} phx-click="buzmute" phx-value-v="1">🔇 Vypnutý</button>
+        </div>
+        <p class="note">
+          Vypnutí je jen pro zkoušení (např. doma). Neukládá se – po restartu časomíry
+          je bzučák vždy zapnutý. Displej i odpočet běží normálně; pípání lze
+          poslouchat v prohlížeči (zaškrtávátko níže).
+        </p>
+        <.stepper
+          label="Délka tónu"
+          hint="ms"
+          val={@tone}
+          event="cfgstep"
+          key="tone"
+          step={50}
+          can_down={@tone > 100}
+          can_up={@tone < 2000}
+        />
+        <.stepper
+          label="Mezera mezi pípnutími"
+          hint="ms"
+          val={@gap}
+          event="cfgstep"
+          key="gap"
+          step={50}
+          can_down={@gap > 100}
+          can_up={@gap < 2000}
+        />
+        <div class="row" style="margin-top:12px">
+          <button :for={i <- 1..3} class="btn grow" phx-click="tbeep" phx-value-v={i}>{i}×</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn grow" phx-click="cfgdef" disabled={@tone == 600 and @gap == 400}>
+            Výchozí hodnoty (600 / 400 ms)
+          </button>
+        </div>
+        <p class="note">Změna platí okamžitě a uloží se do časomíry.</p>
+        <label class="sound" id="sound-wrap" phx-update="ignore">
+          <input type="checkbox" id="sound" phx-hook="Sound" /> Pípání přehrávat i v tomto zařízení
+        </label>
+      </section>
 
-    <h2>Test displeje</h2>
-    <div class="mirror-wrap"><.mirror hw_display={@hw_display} beep={@beep} /></div>
-    <button class="btn full" phx-click="tdisp">Projít všechny znaky</button>
+      <section>
+        <h2>Test displeje</h2>
+        <div class="mirror-wrap"><.mirror hw_display={@hw_display} beep={@beep} /></div>
+        <button class="btn full" phx-click="tdisp">Projít všechny znaky</button>
+      </section>
 
-    <h2>Přístup – PIN</h2>
-    <form id="pin-form" class="pinform" phx-change="pinnew" phx-submit="pinsave">
-      <label>Nový PIN<input
-        id="pin1"
-        name="a"
-        class="numin pinin"
-        type="password"
-        inputmode="numeric"
-        maxlength="8"
-        autocomplete="off"
-        value={@pin_new.a}
-      /></label>
-      <label>Nový PIN znovu<input
-        id="pin2"
-        name="b"
-        class="numin pinin"
-        type="password"
-        inputmode="numeric"
-        maxlength="8"
-        autocomplete="off"
-        value={@pin_new.b}
-      /></label>
-    </form>
-    <div id="pinerr" class="err">
-      {if @pin_err, do: "PIN musí mít 4–8 číslic a obě pole se musí shodovat.", else: ""}
-    </div>
-    <div class="row">
-      <button class="btn primary grow" id="pinsave" phx-click="pinsave" disabled={!@pin_ok}>Uložit nový PIN</button>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <button class="btn grow" phx-click="pinlogout">🔒 Přestat ovládat (jen sledovat)</button>
-    </div>
+      <section>
+        <h2>Přístup – PIN</h2>
+        <form id="pin-form" class="pinform" phx-change="pinnew" phx-submit="pinsave">
+          <label>Nový PIN<input
+            id="pin1"
+            name="a"
+            class="numin pinin"
+            type="password"
+            inputmode="numeric"
+            maxlength="8"
+            autocomplete="off"
+            value={@pin_new.a}
+          /></label>
+          <label>Nový PIN znovu<input
+            id="pin2"
+            name="b"
+            class="numin pinin"
+            type="password"
+            inputmode="numeric"
+            maxlength="8"
+            autocomplete="off"
+            value={@pin_new.b}
+          /></label>
+        </form>
+        <div id="pinerr" class="err">
+          {if @pin_err, do: "PIN musí mít 4–8 číslic a obě pole se musí shodovat.", else: ""}
+        </div>
+        <div class="row">
+          <button class="btn primary grow" id="pinsave" phx-click="pinsave" disabled={!@pin_ok}>Uložit nový PIN</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn grow" phx-click="pinlogout">🔒 Přestat ovládat (jen sledovat)</button>
+        </div>
+      </section>
 
-    <.wifi wifi={@wifi} />
+      <section><.wifi wifi={@wifi} /></section>
 
-    <h2>Systém</h2>
-    <div class="card">
-      <div class="kv">
-        <span>Verze</span><span>gen3 {@version}</span>
-        <span>Adresa</span><span>http://192.168.4.1</span>
-        <span>Wi-Fi</span><span>ArcheryClock</span>
-        <span>Připojeno</span><span>{@clients.op} ovládá, {@clients.viewers} sleduje</span>
-      </div>
+      <section>
+        <h2>Systém</h2>
+        <div class="card">
+          <div class="kv">
+            <span>Verze</span><span>gen3 {@version}</span>
+            <span>Adresa</span><span>http://192.168.4.1</span>
+            <span>Wi-Fi</span><span>ArcheryClock</span>
+            <span>Připojeno</span><span>{@clients.op} ovládá, {@clients.viewers} sleduje</span>
+          </div>
+        </div>
+      </section>
     </div>
     """
   end
