@@ -98,8 +98,9 @@ Volitelné proměnné prostředí při sestavení:
   a v SSH konzoli.
 * Vydanou verzi označte v gitu a tag pošlete na GitHub:
   `git tag v0.2.0 && git push origin main v0.2.0`.
-* Soubor `.fw` zkopírujte do místního archivu `firmware/` v repozitáři (git ho
-  ignoruje) a vystavte ho jako vydání na GitHubu:
+* Soubor `.fw` zkopírujte do adresáře `firmware/` v repozitáři (git ho ignoruje;
+  drží se v něm jen poslední verze – předchozí soubor smažte) a vystavte ho jako
+  vydání na GitHubu:
 
   ```sh
   cp arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw firmware/arclock-0.2.0.fw
@@ -179,7 +180,7 @@ Zápis přepíše celou kartu.
 
    ```sh
    sudo fwup -a -t complete -d /dev/mmcblk0 \
-     -i ~/github/arclock/firmware/arclock-0.1.6.fw
+     -i ~/github/arclock/firmware/arclock-0.1.7.fw
    ```
 
    *Právě sestavený firmware* (kap. 3) – totéž přes Mix:
