@@ -231,6 +231,9 @@ s prázdným souborem `arclock-reset-pin` (pro bod 10).
    napájení**. Po zapnutí musí displej ukazovat `---` a prohlížeč dialog
    **Závod byl přerušen** se správnou pozicí; **Pokračovat** vrátí pozici na
    displej. Nová předvolba i vlastní PIN musí zůstat.
+   *Prohlížeč se nepřipojí:* telefon nebo tablet při výpadku sítě přešel na jinou
+   Wi-Fi nebo mobilní data a k síti bez internetu se sám nevrátil – znovu ho
+   připojit k ArcheryClock (viz kap. 9).
 10. **Obnovení PINu z USB disku.** Časomíru vypněte, zasuňte flash disk se
     souborem `arclock-reset-pin`, zapněte. Do 20 s po startu časomíry zazní
     **5 pípnutí** a platí PIN 5678. Disk vytáhněte a nastavte zase vlastní PIN.
@@ -393,6 +396,7 @@ větší úpravě předvoleb.
 | Telefon nevidí síť ArcheryClock | Pi ještě startuje (15 s). S adaptérem: vytáhnout ho z USB – do pár sekund začne vysílat vestavěná Wi-Fi; pak zkontrolovat adaptér a anténu |
 | Slabý signál, i když je adaptér připojený | poškozená anténa nebo kabel: Nastavení → Wi-Fi časomíry → **Jen vestavěná**, nebo adaptér vytáhnout. V konzoli: `Arclock.Net.Wifi.status()` |
 | Stránka se neotevře | adresa `http://` (ne `https://`); zkusit `http://192.168.4.1` |
+| Po restartu nebo výpadku časomíry se prohlížeč nepřipojí | zařízení přešlo na jinou síť. Znovu připojit k ArcheryClock; v nastavení sítě zapnout automatické připojení a (Android) „zůstat připojeno bez internetu“. V konzoli `cat "/proc/net/arp"` ukáže zařízení, která jsou v síti |
 | Zrcadlo displeje v prohlížeči zamrzá na sekundy, časomíra sama běží správně | viz *Zamrzání rozhraní přes Wi-Fi* níže. Kontrola v konzoli: `RingLogger.grep(~r/Transport/)` musí ukazovat `:websocket`, ne `:longpoll`; `RingLogger.grep(~r/sporn/u)` hlášku „úsporný režim na wlan0 vypnut“ |
 
 ### Zamrzání rozhraní přes Wi-Fi (vyřešeno ve verzi 0.1.4)
