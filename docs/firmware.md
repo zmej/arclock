@@ -96,9 +96,19 @@ Volitelné proměnné prostředí při sestavení:
 * Číslo verze je v `arclock_firmware/mix.exs` (`@version`). Před každým vydáním
   ho zvyšte (např. `0.1.0` → `0.2.0`). Verzi časomíra ukazuje v Nastavení → Systém
   a v SSH konzoli.
-* Vydanou verzi označte v gitu: `git tag v0.2.0`.
-* Soubor `.fw` uložte mimo git, např. do `~/github/arclock/firmware/arclock-0.2.0.fw`.
-  Z archivu lze kdykoli zapsat kteroukoli starší verzi.
+* Vydanou verzi označte v gitu a tag pošlete na GitHub:
+  `git tag v0.2.0 && git push origin main v0.2.0`.
+* Soubor `.fw` zkopírujte do místního archivu `firmware/` v repozitáři (git ho
+  ignoruje) a vystavte ho jako vydání na GitHubu:
+
+  ```sh
+  cp arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw firmware/arclock-0.2.0.fw
+  gh release create v0.2.0 firmware/arclock-0.2.0.fw --verify-tag --title "0.2.0 – <co je nového>" --notes "<popis>"
+  ```
+
+  Všechny vydané verze jsou ke stažení na
+  https://github.com/zmej/arclock/releases – kteroukoli z nich lze kdykoli zapsat
+  na kartu, i z jiného počítače.
 
 ## 4. První instalace a oživení
 
@@ -139,8 +149,9 @@ Zápis přepíše celou kartu.
 **Co potřebujete:** soubor firmwaru a program `fwup` (kap. 2).
 
 * **Firmware z archivu** (doporučeno, hlavně pro záložní kartu):
-  `~/github/arclock/firmware/arclock-<verze>.fw` – soubor, který právě
-  běží v časomíře (verze v Nastavení → Systém).
+  `~/github/arclock/firmware/arclock-<verze>.fw`, nebo stažený z
+  https://github.com/zmej/arclock/releases (`gh release download v<verze> -R zmej/arclock`)
+  – verze, která právě běží v časomíře (Nastavení → Systém).
 * **Nově sestavený firmware** (kap. 3):
   `~/github/arclock/arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
 
