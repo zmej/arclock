@@ -13,6 +13,11 @@
 | `docs/firmware.md` | sestavení firmwaru, instalace, aktualizace, záloha, SSH konzole |
 | `docs/manual/Archery_Clock_gen3_manual.pdf` | uživatelský manuál |
 
+**Předchozí verze (v2, 2021):** jednoduchá aplikace Phoenix na Raspberry Pi OS,
+větev [`v2`](../../tree/v2) – přesně verze, která běžela na kartě časomíry;
+větev [`v2-2025`](../../tree/v2-2025) – pokusy z června 2025 (běh na notebooku,
+volba sekund na šíp). Elektronika: https://github.com/Athwale/Archery-clock.
+
 ## Struktura (Nerves „poncho“)
 
 | Adresář | Co obsahuje |
