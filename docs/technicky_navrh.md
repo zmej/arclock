@@ -91,7 +91,7 @@ GPIO 21 spíná bzučák (přes stávající spínací obvod). Software řídí 
 ### 3.1 Struktura projektu (Nerves „poncho“)
 
 ```
-gen3/
+arclock/                      # repozitář zmej/arclock (gen3)
 ├── docs/                     # návrhy, manuál, prototyp
 ├── arclock_core/             # čistá logika závodu – bez Phoenixu i hardwaru
 │   └── lib/arclock/

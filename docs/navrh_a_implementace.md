@@ -1777,12 +1777,12 @@ fwup --version
    asdf plugin add nodejs
    ```
 
-3. **Zdrojové kódy časomíry** – repozitář `gen3` (git), např.:
+3. **Zdrojové kódy časomíry** – repozitář `zmej/arclock` (git):
 
    ```sh
-   mkdir -p ~/github/arclock
-   cd ~/github/arclock
-   git clone https://github.com/zmej/arclock.git gen3
+   mkdir -p ~/github
+   cd ~/github
+   git clone https://github.com/zmej/arclock.git
    ```
 
    Větev `main` je gen3; předchozí verze je na větvích `v2` (verze z karty
@@ -1790,7 +1790,7 @@ fwup --version
 4. **Verze z `.tool-versions`** – v adresáři projektu:
 
    ```sh
-   cd ~/github/arclock/gen3
+   cd ~/github/arclock
    export KERL_CONFIGURE_OPTIONS="--without-javac --without-wx --without-odbc"
    asdf install
    ```
@@ -1843,7 +1843,7 @@ na počítači, kde se sestavuje, pod jedním z názvů výše, nebo
 **Testy** (všechny tři části, simulovaný hardware):
 
 ```sh
-cd ~/github/arclock/gen3
+cd ~/github/arclock
 ./test_all.sh
 ```
 
@@ -1864,7 +1864,7 @@ Otevřete http://localhost:4000. Zrcadlo displeje a bzučák se simulují
 `~/.nerves`):
 
 ```sh
-cd ~/github/arclock/gen3/arclock_ui
+cd ~/github/arclock/arclock_ui
 MIX_ENV=prod mix assets.deploy
 cd ../arclock_firmware
 export MIX_TARGET=rpi3 MIX_ENV=prod
@@ -1910,4 +1910,4 @@ formátování drží `mix format` (kontroluje ho i `./test_all.sh`).
 | `mix burn` / `mix upload`: *script: command not found* | chybí `util-linux-script` (Fedora) |
 | Varování o nesouladu verze Erlang/OTP | verze v `.tool-versions` neodpovídá systému Nerves (příloha A.4) |
 | `mix test` ve firmwaru: chyba překladu kvůli `libmnl` | chybí `libmnl-devel` / `libmnl-dev` |
-| `mix: command not found` mimo adresář projektu | asdf zná verze jen podle `.tool-versions`; pracujte v adresáři `gen3`, nebo nastavte globální verze (`asdf set -u …`, ve starším asdf `asdf global …`) |
+| `mix: command not found` mimo adresář projektu | asdf zná verze jen podle `.tool-versions`; pracujte v adresáři projektu `~/github/arclock`, nebo nastavte globální verze (`asdf set -u …`, ve starším asdf `asdf global …`) |

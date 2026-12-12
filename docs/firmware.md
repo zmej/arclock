@@ -35,7 +35,7 @@ Podrobný postup od čistého systému: příručka programátora `docs/navrh_a_
 
 | Co | Jak |
 |---|---|
-| Erlang/OTP 29, Elixir 1.20 | `asdf install` v adresáři `gen3` (verze jsou v `.tool-versions`). Hlavní verze OTP musí odpovídat systému Nerves pro Pi (u `nerves_system_rpi3` 2.2 je to OTP 29). |
+| Erlang/OTP 29, Elixir 1.20 | `asdf install` v adresáři projektu (`~/github/arclock`) (verze jsou v `.tool-versions`). Hlavní verze OTP musí odpovídat systému Nerves pro Pi (u `nerves_system_rpi3` 2.2 je to OTP 29). |
 | Hex, rebar, Nerves | `mix local.hex --force && mix local.rebar --force && mix archive.install hex nerves_bootstrap` |
 | fwup | Nástroj pro zápis firmwaru. Na Fedoře balíček `.rpm` z https://github.com/fwup-home/fwup/releases (`sudo dnf install ./fwup-*.rpm`). |
 | squashfs-tools | `sudo dnf install squashfs-tools` (na tomto notebooku už je) |
@@ -49,7 +49,7 @@ Při prvním sestavení si Nerves stáhne systém pro Raspberry Pi 3 a překlada
 ## 3. Sestavení firmwaru
 
 ```sh
-cd ~/github/arclock/gen3
+cd ~/github/arclock
 
 # 1. Testy na notebooku
 ./test_all.sh
@@ -97,7 +97,7 @@ Volitelné proměnné prostředí při sestavení:
   ho zvyšte (např. `0.1.0` → `0.2.0`). Verzi časomíra ukazuje v Nastavení → Systém
   a v SSH konzoli.
 * Vydanou verzi označte v gitu: `git tag v0.2.0`.
-* Soubor `.fw` uložte mimo git, např. do `~/github/arclock/firmware/arclock-0.2.0.fw`.
+* Soubor `.fw` uložte mimo git, např. do `~/archery/arclock-archiv/firmware/arclock-0.2.0.fw`.
   Z archivu lze kdykoli zapsat kteroukoli starší verzi.
 
 ## 4. První instalace a oživení
@@ -139,10 +139,10 @@ Zápis přepíše celou kartu.
 **Co potřebujete:** soubor firmwaru a program `fwup` (kap. 2).
 
 * **Firmware z archivu** (doporučeno, hlavně pro záložní kartu):
-  `~/github/arclock/firmware/arclock-<verze>.fw` – soubor, který právě
+  `~/archery/arclock-archiv/firmware/arclock-<verze>.fw` – soubor, který právě
   běží v časomíře (verze v Nastavení → Systém).
 * **Nově sestavený firmware** (kap. 3):
-  `~/github/arclock/gen3/arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
+  `~/github/arclock/arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
 
 **Postup:**
 
@@ -167,13 +167,13 @@ Zápis přepíše celou kartu.
 
    ```sh
    sudo fwup -a -t complete -d /dev/mmcblk0 \
-     -i ~/github/arclock/firmware/arclock-0.1.6.fw
+     -i ~/archery/arclock-archiv/firmware/arclock-0.1.6.fw
    ```
 
    *Právě sestavený firmware* (kap. 3) – totéž přes Mix:
 
    ```sh
-   cd ~/github/arclock/gen3/arclock_firmware
+   cd ~/github/arclock/arclock_firmware
    MIX_TARGET=rpi3 MIX_ENV=prod mix burn -d /dev/mmcblk0
    ```
 
@@ -333,7 +333,7 @@ Bez `util-linux-script` (Fedora, kap. 4.2) totéž přímo přes `fwup`, zaříz
 karty zjistí `lsblk`:
 
 ```sh
-sudo fwup -a -t upgrade -d /dev/mmcblk0 -i ~/github/arclock/firmware/arclock-<verze>.fw
+sudo fwup -a -t upgrade -d /dev/mmcblk0 -i ~/archery/arclock-archiv/firmware/arclock-<verze>.fw
 ```
 
 ## 6. Návrat k předchozí verzi
