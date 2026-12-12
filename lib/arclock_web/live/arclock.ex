@@ -6,11 +6,18 @@ defmodule ArclockWeb.Arclock do
 
   alias Arclock.Display
 
+  @wa_seconds 30
+  @cls_seconds 40
   @seconds_individual 40
   @seconds_team 20
 
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, %{shift: "--", timer: "---"})}
+    {:ok, assign(socket, %{
+      shift: "--",
+      timer: "---",
+      arows: 0,
+      seconds: 0
+    })}
   end
 
   def handle_event("set_ab_shift", _, socket) do
@@ -34,7 +41,8 @@ defmodule ArclockWeb.Arclock do
   end
 
   def handle_event("set_timer_individual_shootoff", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> @seconds_individual end)}
+    seconds = socket.assigns.seconds
+    {:noreply, update(socket, :timer, fn _ -> seconds end)}
   end
 
   def handle_event("set_timer_mix_team_shootoff", _, socket) do
@@ -50,15 +58,25 @@ defmodule ArclockWeb.Arclock do
   end
 
   def handle_event("set_timer_individual_3_arrows", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> @seconds_individual * 3 end)}
+    seconds = socket.assigns.seconds
+    {:noreply, update(socket, :timer, fn _ -> seconds * 3 end)}
   end
 
   def handle_event("set_timer_individual_6_arrows", _, socket) do
-    {:noreply, update(socket, :timer, fn _ -> @seconds_individual * 6 end)}
+    seconds = socket.assigns.seconds
+    {:noreply, update(socket, :timer, fn _ -> seconds * 6 end)}
   end
 
   def handle_event("set_timer_team", _, socket) do
     {:noreply, update(socket, :timer, fn _ -> @seconds_team * 6 end)}
+  end
+
+  def handle_event("set_wa", _, socket) do
+    {:noreply, update(socket, :seconds, fn _ -> @wa_seconds end)}
+  end
+
+  def handle_event("set_cls", _, socket) do
+    {:noreply, update(socket, :seconds, fn _ -> @cls_seconds end)}
   end
 
   def render(assigns) do
@@ -102,8 +120,8 @@ defmodule ArclockWeb.Arclock do
 
       <div>
         <h3>Čas na šíp v kvalifikaci</h3>
-        <button phx-click="set_timer_mix_team">World Archery (30 sekund)</button>
-        <button phx-click="set_timer_mix_team_shootoff">ČLS (40 sekund)</button>
+        <button phx-click="set_wa">30 sekund (WA)</button>
+        <button phx-click="set_cls">40 sekund (ČLS)</button>
       </div>
     </div>
     """
