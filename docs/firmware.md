@@ -31,7 +31,7 @@ Předchozí verze tak na kartě zůstává jako záloha (kap. 6).
 
 ## 2. Příprava notebooku (jednou)
 
-Podrobný postup od čistého systému: `docs/vyvojove_prostredi.md`. Stručně:
+Podrobný postup od čistého systému: příručka programátora `docs/navrh_a_implementace.md`, příloha A. Stručně:
 
 | Co | Jak |
 |---|---|
