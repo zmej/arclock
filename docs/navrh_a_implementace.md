@@ -1782,11 +1782,11 @@ fwup --version
    ```sh
    mkdir -p ~/archery/archery_clock
    cd ~/archery/archery_clock
-   git clone <adresa repozitáře> gen3
+   git clone https://github.com/zmej/arclock.git gen3
    ```
 
-   Repozitář zatím nemá veřejnou kopii; zkopírujte ho z vývojového notebooku
-   (`git clone <uživatel>@<notebook>:archery/archery_clock/gen3`) nebo ze zálohy.
+   Větev `main` je gen3; předchozí verze je na větvích `v2` (verze z karty
+   časomíry v2) a `v2-2025`.
 4. **Verze z `.tool-versions`** – v adresáři projektu:
 
    ```sh
