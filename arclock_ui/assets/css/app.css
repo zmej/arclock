@@ -302,3 +302,23 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Upozornění na vypnutý bzučák (nahoře v obsahu na každé obrazovce) */
 .muted-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 8px 12px; border-radius: 8px; background: #b3261e; color: #fff; }
 .muted-bar .btn { min-height: 36px; padding: 6px 12px; border-color: #fff; }
+
+/* ---------- nízké okno (notebook se zvětšením prohlížeče, telefon na šířku) ----------
+   Dialogy (PIN, Závod byl přerušen) se musí vejít bez posouvání: prvky se zmenšují
+   podle výšky okna, dotykový cíl ale nejméně 44 px. Stojí na konci, aby přebil
+   velikosti z container queries výše. */
+@media (max-height: 760px) {
+  #modal { padding: 8px; }
+  #modal .box { max-height: 97vh; padding: 14px 20px; }
+  #modal h1 { font-size: clamp(22px, 5.5vh, 34px); margin: 0 0 2px; }
+  #modal .sub { font-size: clamp(16px, 3.2vh, 24px); margin-bottom: 4px; }
+  #modal .btn { min-height: clamp(44px, 8vh, 76px); }
+  .pindots { margin: 4px 0 2px; }
+  .pinpad { gap: 8px; margin: 4px 0 8px; }
+  .pinpad button { min-height: clamp(44px, 9vh, 80px); }
+  #restart-modal .kv { margin: 4px 0; }
+  #restart-modal .pos { padding-top: 4px; padding-bottom: 4px; }
+  #restart-modal .pos .prow { margin: 4px 0; }
+  #restart-modal .pos .prow button, #restart-modal .pos .prow .shift-seg button { height: clamp(44px, 8.5vh, 62px); }
+  #restart-modal .row { margin-top: 8px !important; }
+}
