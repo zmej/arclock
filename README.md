@@ -50,6 +50,14 @@ mix burn                      # nová SD karta (smaže i /data)
 mix upload 192.168.4.1        # aktualizace po Wi-Fi, data zůstanou
 ```
 
+Ve Fedoře bez balíčku `util-linux-script` nefungují `mix burn` ani `mix upload`;
+náhrada přímo přes `fwup` (výroba karty krok za krokem: `docs/firmware.md`, kap. 4.2):
+
+```sh
+sudo fwup -a -t complete -d /dev/mmcblk0 -i <soubor.fw>          # nová SD karta
+cat <soubor.fw> | ssh -s 192.168.4.1 fwup                         # aktualizace po Wi-Fi
+```
+
 Wi-Fi: SSID **ArcheryClock**, adresa **http://192.168.4.1** nebo **http://casomira**.
 Výchozí heslo Wi-Fi: **whiteblinkingdot** (při sestavení lze změnit
 proměnnou `ARCLOCK_WIFI_PSK`).

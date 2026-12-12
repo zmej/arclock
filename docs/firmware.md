@@ -130,54 +130,67 @@ Doporučení pro nákup:
 
 ### 4.2 Výroba SD karty
 
-1. **Sestavte firmware** podle kap. 3 (testy, `mix assets.deploy`, `mix firmware`).
-   Pokud se od posledního sestavení nic nezměnilo, stačí existující soubor
-   `arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
-2. **Vložte kartu do čtečky** v notebooku. Fedora ji může sama připojit; nevadí,
-   `fwup` ji před zápisem odpojí.
-3. **Zavřete okno správce souborů (Nautilus) s kartou**, pokud se otevřelo.
-   Dokud ho má otevřené, nejde karta odpojit a zápis skončí chybou
-   `umount: … target is busy`.
-4. **Zapište firmware:**
+Ověřený postup (12. 12. 2026, Fedora, vestavěná čtečka notebooku, karta 16 GB).
+Zápis přepíše celou kartu.
+
+**Co potřebujete:** soubor firmwaru a program `fwup` (kap. 2).
+
+* **Firmware z archivu** (doporučeno, hlavně pro záložní kartu):
+  `~/archery/archery_clock/firmware/arclock-<verze>.fw` – soubor, který právě
+  běží v časomíře (verze v Nastavení → Systém).
+* **Nově sestavený firmware** (kap. 3):
+  `~/archery/archery_clock/gen3/arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
+
+**Postup:**
+
+1. **Vložte kartu do čtečky.** Fedora ji může sama připojit a otevřít v okně
+   správce souborů.
+2. **Zavřete okno správce souborů (Nautilus) s kartou.** Dokud je otevřené,
+   kartu nejde odpojit a zápis skončí chybou `umount: … target is busy`.
+3. **Zjistěte, které zařízení je karta:**
 
    ```sh
-   cd ~/archery/archery_clock/gen3/arclock_firmware
-   MIX_TARGET=rpi3 MIX_ENV=prod mix burn
+   lsblk -o NAME,SIZE,TRAN,MODEL,LABEL
    ```
 
-5. `mix burn` najde kartu a zeptá se:
-   `Use 29.72 GiB memory card found at /dev/sdb? [Yn]`.
-   **Zkontrolujte, že velikost odpovídá vložené kartě** (u karty 32 GB ukáže asi
-   29–30 GiB), a potvrďte `Y`. Při více kartách nabídne seznam; zařízení lze zadat
-   i přímo: `mix burn -d /dev/sdb`. Velikost karet vypíše `fwup -D`.
-6. Zadejte heslo pro `sudo`. Zápis trvá asi minutu a skončí výpisem `Success!`.
-7. Kartu vytáhněte až po skončení příkazu (data jsou zapsaná). Volitelná kontrola
-   před vytažením: `lsblk` ukáže na kartě několik oddílů.
-8. **Záložní karta:** stejný postup s druhou kartou. Kartu popište verzí firmwaru
-   (např. „časomíra 0.1.0“).
+   Hledejte velikost vložené karty: vestavěná čtečka ji má jako `mmcblk0`,
+   USB čtečka jako `sdb`, `sdc`… (16GB karta ukáže asi 14,8G, 32GB asi 29,7G).
+   **Pozor na připojené USB disky** – mají také jména `sdX`; zapsání na
+   nesprávné zařízení ho celé smaže.
+4. **Zapište firmware** – v normálním terminálu (kvůli heslu pro `sudo`);
+   za `-d` zařízení z bodu 3, za `-i` soubor firmwaru:
 
-**Fedora:** `mix burn` volá program `script` z balíčku `util-linux-script`
-(`sudo dnf install util-linux-script`) a potřebuje terminál kvůli heslu pro `sudo`.
-Bez balíčku skončí chybou `script: command not found`. Místo `mix burn` lze
-v terminálu zavolat přímo `fwup` (zařízení karty zjistí `lsblk` nebo `fwup -D`):
+   ```sh
+   sudo fwup -a -t complete -d /dev/mmcblk0 \
+     -i ~/archery/archery_clock/firmware/arclock-0.1.6.fw
+   ```
 
-```sh
-sudo fwup -a -d /dev/mmcblk0 -t complete \
-  -i ~/archery/archery_clock/gen3/arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw
-```
+   Zápis trvá asi minutu a skončí výpisem `Success!`.
+5. **Kontrola:** `lsblk /dev/mmcblk0` musí ukázat 7 oddílů (`AUTOBOOT`,
+   `BOOT-A`, … a největší oddíl `/data` přes zbytek karty).
+6. **Kartu vytáhněte** (po `Success!` jsou data zapsaná) a **popište ji verzí**
+   firmwaru, např. „časomíra 0.1.6“.
+7. **Záložní karta:** stejný postup s druhou kartou a stejným souborem.
 
-Vestavěná čtečka notebooku má kartu jako `/dev/mmcblk0`, USB čtečka jako
-`/dev/sdX`. **Zkontrolujte velikost**, ať se nepřepíše jiný disk.
+Nová karta má výchozí nastavení: PIN 5678, vestavěné předvolby. Vlastní
+předvolby a PIN z běžící časomíry přenese záloha dat (kap. 8). Při prvním
+spojení přes SSH ohlásí notebook změněný klíč hostitele (kap. 7).
 
-**Pozor: `mix burn` (úloha `complete`) smaže i oddíl `/data`**, tedy vlastní předvolby
+**Pozor: úloha `complete` smaže i oddíl `/data`**, tedy vlastní předvolby
 a nastavení. U karty, která už v časomíře byla a data chcete zachovat, použijte
-`mix burn --task upgrade` (kap. 5.3), nebo data předem zálohujte (kap. 8).
+úlohu `upgrade` (kap. 5.3), nebo data předem zálohujte (kap. 8).
 
-Na jiném počítači bez vývojového prostředí stačí `fwup` a soubor firmwaru:
+**Varianta `mix burn`** (z vývojového prostředí, sestaví a zapíše najednou):
+ve Fedoře potřebuje balíček `util-linux-script` (`sudo dnf install
+util-linux-script`), jinak skončí `script: command not found`.
 
 ```sh
-fwup arclock-0.2.0.fw          # najde SD kartu a zapíše (úloha complete)
+cd ~/archery/archery_clock/gen3/arclock_firmware
+MIX_TARGET=rpi3 MIX_ENV=prod mix burn -d /dev/mmcblk0
 ```
+
+Zeptá se na potvrzení (`Use 14.77 GiB memory card found at /dev/mmcblk0? [Yn]`)
+– zkontrolujte velikost – a na heslo pro `sudo`.
 
 ### 4.3 Oživení časomíry s novou kartou
 
@@ -308,6 +321,13 @@ Kartu vyjměte z Pi, vložte do notebooku a spusťte:
 
 ```sh
 MIX_TARGET=rpi3 MIX_ENV=prod mix burn --task upgrade     # zachová /data
+```
+
+Bez `util-linux-script` (Fedora, kap. 4.2) totéž přímo přes `fwup`, zařízení
+karty zjistí `lsblk`:
+
+```sh
+sudo fwup -a -t upgrade -d /dev/mmcblk0 -i ~/archery/archery_clock/firmware/arclock-<verze>.fw
 ```
 
 ## 6. Návrat k předchozí verzi
