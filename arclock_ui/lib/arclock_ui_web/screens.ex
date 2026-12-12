@@ -925,7 +925,7 @@ defmodule ArclockWeb.Screens do
         <h2>Systém</h2>
         <div class="card">
           <div class="kv">
-            <span>Verze</span><span>gen3 {@version}</span>
+            <span>Verze</span><span>{@version}</span>
             <span>Adresa</span><span>http://192.168.4.1</span>
             <span>Wi-Fi</span><span>ArcheryClock</span>
             <span>Připojeno</span><span>{@clients.op} ovládá, {@clients.viewers} sleduje</span>

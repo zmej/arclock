@@ -1,4 +1,4 @@
-/* Archery Clock gen3 – styly převzaté z prototypu docs/wireframes.html.
+/* Archery Clock – styly převzaté z prototypu docs/wireframes.html.
    Rozvržení se řídí šířkou okna (container queries na #frame):
    mobil < 760 px, tablet 760–1049 px, notebook ≥ 1050 px. */
 :root {

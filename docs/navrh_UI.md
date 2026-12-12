@@ -1,4 +1,4 @@
-# Archery Clock gen3 – návrh obrazovek a navigace
+# Archery Clock – návrh obrazovek a navigace
 
 Podklady: `Popis zavodu.odt`, poznámky k hodnocení (5. 12. 2026), kód v2 (`arclock1.tar.gz`).
 
@@ -305,7 +305,7 @@ Rozhodčí má notebook nebo tablet venku na vratkém stolku, na slunci, s leskl
 - **Pauza:** 3 pípnutí okamžitě po stisku. **Pokračovat:** po pauze ve střelbě 1 pípnutí a odpočet od zastavené hodnoty; po pauze během nástupu se nástup spustí celý znovu se 2 pípnutími.
 
 ## 7a. Technická poznámka k pípání (z kódu v2)
-Ve v2 pípá samostatný proces přes `Process.sleep` (1 s zvuk + 1 s ticho). Odpočet díky tomu neblokuje, ale signály se řadí do fronty: když obsluha zastaví sadu hned po startu, 3 pípnutí přijdou až po doznění předchozích. V gen3 má nový signál přerušit ten, který právě zní, a začátek prvního pípnutí má mít stejný časový okamžik jako začátek odpočtu.
+Ve v2 pípá samostatný proces přes `Process.sleep` (1 s zvuk + 1 s ticho). Odpočet díky tomu neblokuje, ale signály se řadí do fronty: když obsluha zastaví sadu hned po startu, 3 pípnutí přijdou až po doznění předchozích. Ve verzi 3 má nový signál přerušit ten, který právě zní, a začátek prvního pípnutí má mít stejný časový okamžik jako začátek odpočtu.
 
 ## 8. Rozhodnuté otázky
 - Trénink a kvalifikace se na displeji neodlišují.

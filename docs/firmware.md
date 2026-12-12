@@ -1,4 +1,4 @@
-# Archery Clock gen3 – sestavení a správa firmwaru
+# Archery Clock – sestavení a správa firmwaru
 
 Verze 0.1 · 6. 12. 2026 · navazuje na `technicky_navrh.md` (kap. 1.1 Proč Nerves, kap. 9)
 
@@ -93,24 +93,52 @@ Volitelné proměnné prostředí při sestavení:
 
 ### Verze a archiv
 
-* Číslo verze je v `arclock_firmware/mix.exs` (`@version`). Před každým vydáním
-  ho zvyšte (např. `0.1.0` → `0.2.0`). Verzi časomíra ukazuje v Nastavení → Systém
-  a v SSH konzoli.
-* Vydanou verzi označte v gitu a tag pošlete na GitHub:
-  `git tag v0.2.0 && git push origin main v0.2.0`.
-* Soubor `.fw` zkopírujte do adresáře `firmware/` v repozitáři (git ho ignoruje;
-  drží se v něm jen poslední verze – předchozí soubor smažte) a vystavte ho jako
-  vydání na GitHubu:
+**Číslo verze** má tvar `hlavní.vedlejší.oprava` (např. `3.0.0`) a je jedno pro
+celý projekt: soubor `VERSION` v kořeni repozitáře. Čtou ho `mix.exs` všech tří
+částí, takže stejné číslo nese firmware (metadata `.fw`, `nerves_fw_version`)
+i rozhraní (Nastavení → Systém). Hlavní číslo je generace časomíry: 2 byla verze
+z roku 2021 (větev `v2`), 3 je tento projekt.
 
-  ```sh
-  cp arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw firmware/arclock-0.2.0.fw
-  gh release create v0.2.0 firmware/arclock-0.2.0.fw --verify-tag --title "0.2.0 – <co je nového>" --notes "<popis>"
-  ```
+| Změna | Příklad | Zvýšit |
+|---|---|---|
+| oprava chyby, drobná úprava vzhledu | 3.0.0 → 3.0.1 | opravu |
+| nová funkce, nová předvolba, změna ovládání | 3.0.1 → 3.1.0 | vedlejší (oprava = 0) |
+| zásadně nová generace (jiný hardware, nekompatibilní uložená data) | 3.1.0 → 4.0.0 | hlavní |
 
-  Na https://github.com/zmej/arclock/releases se drží jen poslední vydaná verze –
-  po vydání nové smažte předchozí vydání (`gh release delete v0.1.7 --yes`; tag
-  v gitu zůstane, starší verzi lze z něj kdykoli sestavit). Odtud lze aktuální
-  firmware zapsat na kartu i z jiného počítače.
+Starší tagy `v0.1.4`–`v0.1.7` pocházejí z oživení na Pi (před přečíslováním na 3.0.0).
+
+**Vydání nové verze** (příklad pro 3.0.1):
+
+1. Zvyšte číslo v `VERSION`, commitněte a označte tagem – `test_all.sh` hlídá,
+   že tag souhlasí se souborem `VERSION`:
+
+   ```sh
+   echo 3.0.1 > VERSION
+   git commit -am "Verze 3.0.1: <co je nového>"
+   git tag v3.0.1
+   ./test_all.sh
+   ```
+
+2. Sestavte firmware (kap. 3) a zkopírujte ho do adresáře `firmware/` v repozitáři
+   (git ho ignoruje; drží se v něm jen poslední verze – předchozí soubor smažte):
+
+   ```sh
+   cp arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw firmware/arclock-3.0.1.fw
+   ```
+
+3. Pošlete commit s tagem na GitHub a vystavte vydání; předchozí vydání smažte
+   (tag v gitu zůstane, starší verzi lze z něj kdykoli sestavit):
+
+   ```sh
+   git push origin main v3.0.1
+   gh release create v3.0.1 firmware/arclock-3.0.1.fw --verify-tag --title "3.0.1 – <co je nového>" --notes "<popis>"
+   gh release delete v3.0.0 --yes
+   ```
+
+   Na https://github.com/zmej/arclock/releases je tak vždy jen aktuální firmware;
+   odtud ho lze zapsat na kartu i z jiného počítače.
+
+4. Nahrajte firmware do časomíry (kap. 5.1).
 
 ## 4. První instalace a oživení
 
@@ -180,7 +208,7 @@ Zápis přepíše celou kartu.
 
    ```sh
    sudo fwup -a -t complete -d /dev/mmcblk0 \
-     -i ~/github/arclock/firmware/arclock-0.1.7.fw
+     -i ~/github/arclock/firmware/arclock-3.0.0.fw
    ```
 
    *Právě sestavený firmware* (kap. 3) – totéž přes Mix:
@@ -196,7 +224,7 @@ Zápis přepíše celou kartu.
 5. **Kontrola:** `lsblk /dev/mmcblk0` musí ukázat 7 oddílů (`AUTOBOOT`,
    `BOOT-A`, … a největší oddíl `/data` přes zbytek karty).
 6. **Kartu vytáhněte** (po `Success!` jsou data zapsaná) a **popište ji verzí**
-   firmwaru, např. „časomíra 0.1.6“.
+   firmwaru, např. „časomíra 3.0.0“.
 7. **Záložní karta:** stejný postup s druhou kartou a stejným souborem.
 
 Nová karta má výchozí nastavení: PIN 5678, vestavěné předvolby. Vlastní

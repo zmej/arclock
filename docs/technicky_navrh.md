@@ -1,4 +1,4 @@
-# Archery Clock gen3 – technický návrh
+# Archery Clock – technický návrh
 
 Verze 0.1 · 6. 12. 2026 · navazuje na `navrh_UI.md`, `popis_zavodu.md` a prototyp `wireframes.html`
 
@@ -12,9 +12,9 @@ Verze 0.1 · 6. 12. 2026 · navazuje na `navrh_UI.md`, `popis_zavodu.md` a proto
 | Zdroj pravdy | **Server (Pi).** Celý stav závodu i odpočet běží na Pi; prohlížeč je jen ovladač a zobrazení. Odpojení telefonu závod neovlivní. |
 | Specifikace chování | `navrh_UI.md` + prototyp `wireframes.html` (spustitelná reference logiky) + uživatelský manuál. |
 
-### Poučení z v2, která gen3 řeší
+### Poučení z v2, která verze 3 řeší
 
-| Problém v2 | Příčina | Řešení v gen3 |
+| Problém v2 | Příčina | Řešení ve verzi 3 |
 |---|---|---|
 | Odpočet se časem zpožďuje | `Process.send_after(self(), :tick, 1000)` po každém kroku – zpoždění se sčítá | Tiky plánované k **absolutním okamžikům** z monotónních hodin (kap. 5.1) |
 | 3 pípnutí přišla o 1 s později než `0` | Konec se vyhodnotil až tikem po zobrazení `0` | Zobrazení `0` a start 3 pípnutí v **jednom kroku** stavového automatu |
@@ -91,7 +91,7 @@ GPIO 21 spíná bzučák (přes stávající spínací obvod). Software řídí 
 ### 3.1 Struktura projektu (Nerves „poncho“)
 
 ```
-arclock/                      # repozitář zmej/arclock (gen3)
+arclock/                      # repozitář zmej/arclock
 ├── docs/                     # návrhy, manuál, prototyp
 ├── arclock_core/             # čistá logika závodu – bez Phoenixu i hardwaru
 │   └── lib/arclock/

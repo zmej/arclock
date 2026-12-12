@@ -46,7 +46,7 @@ config :nerves_ssh,
   authorized_keys: Enum.map(keys, &File.read!/1)
 
 # ---------------------------------------------------------------------------
-# Archery Clock gen3
+# Archery Clock
 # ---------------------------------------------------------------------------
 
 # Hardware beze změny z v2 (číslování BCM). Číslice: stovky, desítky, jednotky;

@@ -1,10 +1,13 @@
 defmodule Arclock.MixProject do
   use Mix.Project
 
+  # Jedno číslo verze pro celý projekt: soubor VERSION v kořeni repozitáře.
+  @version File.read!(Path.expand("../VERSION", __DIR__)) |> String.trim()
+
   def project do
     [
       app: :arclock_ui,
-      version: "0.1.0",
+      version: @version,
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,

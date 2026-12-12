@@ -1,4 +1,4 @@
-// Archery Clock gen3 – klient. Veškerá logika běží na serveru (LiveView);
+// Archery Clock – klient. Veškerá logika běží na serveru (LiveView);
 // zde jen uložení oprávnění ovládat, zvuk pípnutí a ukazatel načítání.
 import "phoenix_html"
 import {Socket} from "phoenix"

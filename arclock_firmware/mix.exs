@@ -2,7 +2,8 @@ defmodule ArclockFirmware.MixProject do
   use Mix.Project
 
   @app :arclock_firmware
-  @version "0.1.7"
+  # Jedno číslo verze pro celý projekt: soubor VERSION v kořeni repozitáře.
+  @version File.read!(Path.expand("../VERSION", __DIR__)) |> String.trim()
   @all_targets [:rpi3]
 
   def project do

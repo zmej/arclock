@@ -1,4 +1,4 @@
-# Archery Clock gen3
+# Archery Clock
 
 Časomíra pro lukostřelecké závody: Raspberry Pi 3, třímístný 7segmentový displej
 (řadiče číslic), bzučák a webové rozhraní přes Wi-Fi.
@@ -11,7 +11,11 @@
 | `docs/technicky_navrh.md` | technický návrh (proč Nerves, architektura, časování, síť, PIN, testy a invarianty) |
 | `docs/navrh_a_implementace.md` | **příručka programátora**: architektura, algoritmy, komunikace modulů, úryvky a odkazy do kódu |
 | `docs/firmware.md` | sestavení firmwaru, instalace, aktualizace, záloha, SSH konzole |
-| `docs/manual/Archery_Clock_gen3_manual.pdf` | uživatelský manuál |
+| `docs/manual/Archery_Clock_manual.pdf` | uživatelský manuál |
+
+**Verze** je v souboru `VERSION` (tvar `hlavní.vedlejší.oprava`; hlavní číslo je
+generace časomíry). Vydání a pravidla číslování: `docs/firmware.md`, kap. 3 „Verze a archiv“.
+Aktuální firmware: https://github.com/zmej/arclock/releases/latest.
 
 **Předchozí verze (v2, 2021):** jednoduchá aplikace Phoenix na Raspberry Pi OS,
 větev [`v2`](../../tree/v2) – přesně verze, která běžela na kartě časomíry;

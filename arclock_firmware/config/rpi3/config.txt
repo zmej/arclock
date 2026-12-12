@@ -1,4 +1,4 @@
-# Archery Clock gen3 – config.txt pro Raspberry Pi 3
+# Archery Clock – config.txt pro Raspberry Pi 3
 #
 # Výchozí config.txt systému nerves_system_rpi3 2.2.5 s jedinou změnou:
 # dtparam=spi=off. GPIO 9, 10 a 11 jsou piny SPI0 a displej je používá jako

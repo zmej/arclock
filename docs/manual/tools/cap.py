@@ -49,4 +49,4 @@ for dev, scenes in SHOTS.items():
 # PDF z manual.html
 man = DOCS / "manual"
 subprocess.run(["google-chrome", "--headless", "--disable-gpu", "--allow-file-access-from-files", "--no-pdf-header-footer",
-                "--virtual-time-budget=5000", f"--print-to-pdf={man / 'Archery_Clock_gen3_manual.pdf'}", f"file://{man / 'manual.html'}"])
+                "--virtual-time-budget=5000", f"--print-to-pdf={man / 'Archery_Clock_manual.pdf'}", f"file://{man / 'manual.html'}"])

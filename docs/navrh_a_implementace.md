@@ -1,4 +1,4 @@
-# Archery Clock gen3 – návrh a implementace
+# Archery Clock – návrh a implementace
 
 *Příručka programátora*
 
@@ -1785,7 +1785,7 @@ fwup --version
    git clone https://github.com/zmej/arclock.git
    ```
 
-   Větev `main` je gen3; předchozí verze je na větvích `v2` (verze z karty
+   Větev `main` je verze 3; předchozí verze je na větvích `v2` (verze z karty
    časomíry v2) a `v2-2025`.
 4. **Verze z `.tool-versions`** – v adresáři projektu:
 
