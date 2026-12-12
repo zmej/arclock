@@ -2,7 +2,7 @@ defmodule ArclockFirmware.MixProject do
   use Mix.Project
 
   @app :arclock_firmware
-  @version "0.1.4"
+  @version "0.1.5"
   @all_targets [:rpi3]
 
   def project do
