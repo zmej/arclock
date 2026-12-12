@@ -50,8 +50,9 @@ mix burn                      # nová SD karta (smaže i /data)
 mix upload 192.168.4.1        # aktualizace po Wi-Fi, data zůstanou
 ```
 
-Ve Fedoře bez balíčku `util-linux-script` nefungují `mix burn` ani `mix upload`;
-náhrada přímo přes `fwup` (výroba karty krok za krokem: `docs/firmware.md`, kap. 4.2):
+`mix burn` a `mix upload` potřebují ve Fedoře balíček `util-linux-script`.
+Přímo přes `fwup` (i pro soubor z archivu; výroba karty krok za krokem:
+`docs/firmware.md`, kap. 4.2):
 
 ```sh
 sudo fwup -a -t complete -d /dev/mmcblk0 -i <soubor.fw>          # nová SD karta

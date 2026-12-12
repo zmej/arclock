@@ -37,6 +37,7 @@ Předchozí verze tak na kartě zůstává jako záloha (kap. 6).
 | Hex, rebar, Nerves | `mix local.hex --force && mix local.rebar --force && mix archive.install hex nerves_bootstrap` |
 | fwup | Nástroj pro zápis firmwaru. Na Fedoře balíček `.rpm` z https://github.com/fwup-home/fwup/releases (`sudo dnf install ./fwup-*.rpm`). |
 | squashfs-tools | `sudo dnf install squashfs-tools` (na tomto notebooku už je) |
+| util-linux-script | `sudo dnf install util-linux-script` – program `script`, který potřebují `mix burn` a `mix upload` (na tomto notebooku od 12. 12. 2026 je) |
 | SSH klíč | `~/.ssh/id_rsa.pub`, `id_ecdsa.pub` nebo `id_ed25519.pub`. Při sestavení se vloží do firmwaru; jen s ním jde časomíru aktualizovat po Wi-Fi a přihlásit se do konzole. Bez klíče sestavení skončí chybou. |
 | libmnl-devel | jen pro testy firmwaru na notebooku (`sudo dnf install libmnl-devel`) |
 
@@ -157,15 +158,26 @@ Zápis přepíše celou kartu.
    USB čtečka jako `sdb`, `sdc`… (16GB karta ukáže asi 14,8G, 32GB asi 29,7G).
    **Pozor na připojené USB disky** – mají také jména `sdX`; zapsání na
    nesprávné zařízení ho celé smaže.
-4. **Zapište firmware** – v normálním terminálu (kvůli heslu pro `sudo`);
-   za `-d` zařízení z bodu 3, za `-i` soubor firmwaru:
+4. **Zapište firmware** – v normálním terminálu (ptá se na heslo pro `sudo`);
+   za `-d` zařízení z bodu 3.
+
+   *Soubor z archivu* (za `-i` soubor firmwaru):
 
    ```sh
    sudo fwup -a -t complete -d /dev/mmcblk0 \
      -i ~/archery/archery_clock/firmware/arclock-0.1.6.fw
    ```
 
-   Zápis trvá asi minutu a skončí výpisem `Success!`.
+   *Právě sestavený firmware* (kap. 3) – totéž přes Mix:
+
+   ```sh
+   cd ~/archery/archery_clock/gen3/arclock_firmware
+   MIX_TARGET=rpi3 MIX_ENV=prod mix burn -d /dev/mmcblk0
+   ```
+
+   `mix burn` se ještě zeptá `Use 14.77 GiB memory card found at /dev/mmcblk0? [Yn]`
+   – zkontrolujte velikost a potvrďte `Y`. Zápis trvá asi minutu a skončí
+   výpisem `Success!`.
 5. **Kontrola:** `lsblk /dev/mmcblk0` musí ukázat 7 oddílů (`AUTOBOOT`,
    `BOOT-A`, … a největší oddíl `/data` přes zbytek karty).
 6. **Kartu vytáhněte** (po `Success!` jsou data zapsaná) a **popište ji verzí**
@@ -180,17 +192,8 @@ spojení přes SSH ohlásí notebook změněný klíč hostitele (kap. 7).
 a nastavení. U karty, která už v časomíře byla a data chcete zachovat, použijte
 úlohu `upgrade` (kap. 5.3), nebo data předem zálohujte (kap. 8).
 
-**Varianta `mix burn`** (z vývojového prostředí, sestaví a zapíše najednou):
-ve Fedoře potřebuje balíček `util-linux-script` (`sudo dnf install
-util-linux-script`), jinak skončí `script: command not found`.
-
-```sh
-cd ~/archery/archery_clock/gen3/arclock_firmware
-MIX_TARGET=rpi3 MIX_ENV=prod mix burn -d /dev/mmcblk0
-```
-
-Zeptá se na potvrzení (`Use 14.77 GiB memory card found at /dev/mmcblk0? [Yn]`)
-– zkontrolujte velikost – a na heslo pro `sudo`.
+`mix burn` potřebuje program `script` (balíček `util-linux-script`, kap. 2);
+bez něj skončí `script: command not found` – pak použijte `fwup` výše.
 
 ### 4.3 Oživení časomíry s novou kartou
 
@@ -282,15 +285,16 @@ otevře se dialog „Závod byl přerušen“. **Aktualizujte proto mezi závody
 3. Firmware se přenese přes SSH (ověří se váš klíč) a zapíše do neaktivního oddílu.
    Pi se restartuje do nové verze.
 
-**Fedora:** `mix upload` stejně jako `mix burn` potřebuje program `script`
-(balíček `util-linux-script`). Bez něj skončí *Required program not found: script*.
-Náhrada bez balíčku – totéž, co dělá `upload.sh`:
+Výpis skončí `Success!` (hláška `stty: … Inappropriate ioctl` při spuštění
+mimo terminál nevadí) a Pi se restartuje. `mix upload` potřebuje program
+`script` (kap. 2); bez něj skončí *Required program not found: script*.
+Náhrada bez něj – totéž, co dělá `upload.sh` – nahraje i soubor z archivu:
 
 ```sh
 cat _build/rpi3_prod/nerves/images/arclock_firmware.fw | ssh -s 192.168.4.1 fwup
 ```
 
-Výpis skončí `Success!` a Pi se restartuje. Po restartu ověřte v konzoli verzi
+Po restartu ověřte v konzoli verzi
 a potvrzení: `Nerves.Runtime.KV.get_active("nerves_fw_version")`,
 `Nerves.Runtime.firmware_valid?()`. Když nová verze nenaběhne celá (např. chyba
 v konfiguraci webového serveru), zůstane nepotvrzená a další nahrání se odmítne
