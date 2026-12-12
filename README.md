@@ -23,6 +23,8 @@
 
 ## Vývoj na notebooku
 
+Příprava počítače s Linuxem (balíčky, asdf, Nerves, SSH klíč): `docs/vyvojove_prostredi.md`.
+
 Verze nástrojů jsou v `.tool-versions` (asdf): Erlang/OTP 29, Elixir 1.20 (OTP musí mít stejnou hlavní verzi jako systém Nerves pro Pi).
 
 ```sh

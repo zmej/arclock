@@ -31,6 +31,8 @@ Předchozí verze tak na kartě zůstává jako záloha (kap. 6).
 
 ## 2. Příprava notebooku (jednou)
 
+Podrobný postup od čistého systému: `docs/vyvojove_prostredi.md`. Stručně:
+
 | Co | Jak |
 |---|---|
 | Erlang/OTP 29, Elixir 1.20 | `asdf install` v adresáři `gen3` (verze jsou v `.tool-versions`). Hlavní verze OTP musí odpovídat systému Nerves pro Pi (u `nerves_system_rpi3` 2.2 je to OTP 29). |

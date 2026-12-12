@@ -47,6 +47,7 @@ pozdějších změnách hledejte podle názvu funkce, ten se mění zřídka.
 | `popis_zavodu.md` | pravidla a průběh závodu – *co* má časomíra dělat |
 | `navrh_UI.md`, `wireframes.html` | návrh obrazovek a klikací prototyp – referenční chování |
 | `technicky_navrh.md` | technická rozhodnutí, hardware, síť, invarianty |
+| `vyvojove_prostredi.md` | příprava počítače s Linuxem pro vývoj (balíčky, asdf, Nerves) |
 | `firmware.md` | sestavení, instalace, aktualizace, oživení |
 | `manual/` | uživatelský manuál |
 
