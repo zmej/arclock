@@ -106,9 +106,10 @@ Volitelné proměnné prostředí při sestavení:
   gh release create v0.2.0 firmware/arclock-0.2.0.fw --verify-tag --title "0.2.0 – <co je nového>" --notes "<popis>"
   ```
 
-  Všechny vydané verze jsou ke stažení na
-  https://github.com/zmej/arclock/releases – kteroukoli z nich lze kdykoli zapsat
-  na kartu, i z jiného počítače.
+  Na https://github.com/zmej/arclock/releases se drží jen poslední vydaná verze –
+  po vydání nové smažte předchozí vydání (`gh release delete v0.1.7 --yes`; tag
+  v gitu zůstane, starší verzi lze z něj kdykoli sestavit). Odtud lze aktuální
+  firmware zapsat na kartu i z jiného počítače.
 
 ## 4. První instalace a oživení
 
