@@ -12,6 +12,7 @@
 | `docs/navrh_a_implementace.md` | **příručka programátora**: architektura, algoritmy, komunikace modulů, úryvky a odkazy do kódu |
 | `docs/firmware.md` | sestavení firmwaru, instalace, aktualizace, záloha, SSH konzole |
 | `docs/manual/Archery_Clock_manual.pdf` | uživatelský manuál |
+| `docs/Archery_Clock_popis_zavodu.pdf` | popis závodu k rozeslání spolu s manuálem (vytváří `docs/tools/popis_pdf.py` z `popis_zavodu.md`) |
 
 **Verze** je v souboru `VERSION` (tvar `hlavní.vedlejší.oprava`; hlavní číslo je
 generace časomíry). Vydání a pravidla číslování: `docs/firmware.md`, kap. 3 „Verze a archiv“.
