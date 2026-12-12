@@ -171,7 +171,8 @@ arclock_ui     ArclockWeb.Supervisor                            application.ex:8
      └─ ArclockWeb.ClockLive (×N)            – jeden proces na okno prohlížeče
 
 arclock_firmware  ArclockFirmware.Supervisor                     application.ex:35
- └─ ArclockFirmware.PinReset (Task)          – 20 s hledá USB disk, pak skončí
+ ├─ ArclockFirmware.PinReset (Task)          – 20 s hledá USB disk, pak skončí
+ └─ ArclockFirmware.WifiPowerSave            – drží vypnutý úsporný režim Wi-Fi
 ```
 
 **Pořadí je důležité.** `Race.Server` při startu volá `Display` a `Buzzer`, takže
@@ -1435,7 +1436,7 @@ spustí BEAM a v něm naše aplikace (P5). Podrobnosti v `technicky_navrh.md`, k
 |---|---|---|
 | boot A / rootfs A | firmware verze A (squashfs, jen pro čtení) | při aktualizaci |
 | boot B / rootfs B | firmware verze B | při aktualizaci |
-| `/data` (512 MB, ext4) | naše soubory `.etf` | aplikace |
+| `/data` (zbytek karty, ext4) | naše soubory `.etf` | aplikace |
 
 Aktualizace zapíše novou verzi do neaktivní poloviny a přepne. Když nová verze
 nenaběhne, Pi se vrátí ke staré. Systém jen pro čtení nemůže výpadek napájení
@@ -1466,6 +1467,17 @@ defp elixirc_paths(_target), do: ["lib", "lib_target"]
 
 Vše, co jde testovat na notebooku (čtení `/sys`, konfigurace přístupového bodu),
 je v `lib/` (`WifiAp`), v `lib_target/` je jen tenké volání knihovny.
+
+**Program v C jen pro Pi.** `WifiPowerSave` (`lib_target/`) vypíná úsporný režim
+Wi-Fi a zapíná `tcp_thin_linear_timeouts` – bez toho zrcadlo displeje
+v prohlížeči zamrzalo na sekundy (rozbor a měření v `firmware.md`, kap. 9).
+Systém Nerves nemá `iw`, proto stav mění malý program
+[`c_src/wifi_ps.c`](../arclock_firmware/c_src/wifi_ps.c) přes nl80211 (libnl,
+která v systému je). Překládá ho `elixir_make` podle
+[`Makefile`](../arclock_firmware/Makefile) do `priv/wifi_ps`, a to jen při
+křížovém překladu (Nerves nastaví `CROSSCOMPILE`); na notebooku se nepřekládá nic.
+Druhou polovinu opatření dělá prohlížeč: `app.js` posílá každých 250 ms
+`socket.ping`, aby klient Wi-Fi neusnul, a nepoužívá záložní long-polling.
 
 ### 12.4 Obnova PINu z USB disku
 
@@ -1648,6 +1660,7 @@ restartem serveru se smazanými daty.
 | `ArclockFirmware.WifiAp` | `…/wifi_ap.ex` | rozhraní z `/sys`, konfigurace AP |
 | `ArclockFirmware.WifiVintageNet` | `arclock_firmware/lib_target/wifi_vintage_net.ex` | ovladač Wi-Fi (VintageNet) |
 | `ArclockFirmware.PinReset` | `…/pin_reset.ex` | obnova PINu z USB disku |
+| `ArclockFirmware.WifiPowerSave` | `arclock_firmware/lib_target/wifi_power_save.ex` | vypnutý úsporný režim Wi-Fi (program `c_src/wifi_ps.c`) |
 
 ### 15.2 Témata a zprávy PubSub
 

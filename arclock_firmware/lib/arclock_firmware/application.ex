@@ -35,7 +35,9 @@ defmodule ArclockFirmware.Application do
     defp target_children() do
       [
         # Obnovení PINu USB flash diskem se souborem arclock-reset-pin
-        ArclockFirmware.PinReset
+        ArclockFirmware.PinReset,
+        # Wi-Fi bez úsporného režimu (jinak data pro prohlížeč uvíznou na sekundy)
+        ArclockFirmware.WifiPowerSave
       ]
     end
   end

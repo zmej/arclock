@@ -47,8 +47,10 @@ const Hooks = {
 }
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
+// Jen WebSocket, bez záložního long-pollingu: v síti časomíry WebSocket vždy
+// funguje, ale pomalé první připojení přes Wi-Fi Pi (> 2,5 s) přepnulo prohlížeč
+// na long-polling, který si pak pamatoval a rozhraní reagovalo se zpožděním.
 const liveSocket = new LiveSocket("/live", Socket, {
-  longPollFallbackMs: 2500,
   // Při každém (i opakovaném) připojení se pošle token ovládajícího.
   params: () => ({_csrf_token: csrfToken, op: localStorage.getItem(TOKEN_KEY)}),
   hooks: {...colocatedHooks, ...Hooks},
@@ -60,3 +62,10 @@ window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
 liveSocket.connect()
 window.liveSocket = liveSocket
+
+// Udržuje Wi-Fi klienta (notebook, telefon) vzhůru. Klient v úsporném režimu
+// „spí“ a vestavěná Wi-Fi Pi mu mezitím rámce ztrácí; data pak dorazí až po
+// sekundách, když klient sám něco odešle (měření v docs/firmware.md, kap. 9).
+// Malá zpráva každých 250 ms ho probouzí. Heartbeat Phoenixu se na to nehodí:
+// jeho interval je zároveň timeout a krátké zdržení by shodilo spojení.
+setInterval(() => liveSocket.getSocket().ping(() => {}), 250)

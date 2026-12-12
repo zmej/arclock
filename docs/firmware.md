@@ -20,7 +20,7 @@ SD karta s firmwarem má tyto oddíly:
 |---|---|---|
 | boot A, rootfs A | firmware – verze A | jen při aktualizaci |
 | boot B, rootfs B | firmware – verze B | jen při aktualizaci |
-| `/data` (512 MB) | předvolby, nastavení, pozice závodu (`/data/arclock/*.etf`), nastavení Wi-Fi | aplikace, atomicky |
+| `/data` (zbytek karty) | předvolby, nastavení, pozice závodu (`/data/arclock/*.etf`), nastavení Wi-Fi | aplikace, atomicky |
 
 Systém běží **jen pro čtení**. Vytažení napájení ho proto nepoškodí. Jediné, co se
 během provozu zapisuje, jsou malé soubory v `/data`, a to tak, že vždy zůstane
@@ -101,16 +101,17 @@ Volitelné proměnné prostředí při sestavení:
 
 ### 4.1 SD karta – výběr a nákup
 
-Raspberry Pi 3 používá kartu **microSD**. Firmware zabere necelých **900 MB**:
+Raspberry Pi 3 používá kartu **microSD**. Firmware potřebuje necelých **900 MB**:
 
 | Oddíl | Velikost |
 |---|---|
 | zaváděcí oddíly a systém, dvakrát (A/B pro bezpečné aktualizace, kap. 1) | ~350 MB |
-| data časomíry `/data` (předvolby, nastavení, pozice) | 512 MB |
+| data časomíry `/data` (předvolby, nastavení, pozice) | nejméně 512 MB |
 | **celkem** | **~870 MB** |
 
-Velikost oddílu `/data` je pevná, zbytek karty zůstane nevyužitý. Stačí tedy
-jakákoli karta **od 1 GB**; větší nic nepřinese.
+Oddíl `/data` se při zápisu roztáhne přes celý zbytek karty (u karty 16 GB má
+asi 14,5 GB). Časomíra ale zapisuje jen malé soubory, takže stačí jakákoli karta
+**od 1 GB**; větší nic nepřinese.
 
 Doporučení pro nákup:
 
@@ -134,23 +135,39 @@ Doporučení pro nákup:
    `arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
 2. **Vložte kartu do čtečky** v notebooku. Fedora ji může sama připojit; nevadí,
    `fwup` ji před zápisem odpojí.
-3. **Zapište firmware:**
+3. **Zavřete okno správce souborů (Nautilus) s kartou**, pokud se otevřelo.
+   Dokud ho má otevřené, nejde karta odpojit a zápis skončí chybou
+   `umount: … target is busy`.
+4. **Zapište firmware:**
 
    ```sh
    cd ~/archery/archery_clock/gen3/arclock_firmware
    MIX_TARGET=rpi3 MIX_ENV=prod mix burn
    ```
 
-4. `mix burn` najde kartu a zeptá se:
+5. `mix burn` najde kartu a zeptá se:
    `Use 29.72 GiB memory card found at /dev/sdb? [Yn]`.
    **Zkontrolujte, že velikost odpovídá vložené kartě** (u karty 32 GB ukáže asi
    29–30 GiB), a potvrďte `Y`. Při více kartách nabídne seznam; zařízení lze zadat
    i přímo: `mix burn -d /dev/sdb`. Velikost karet vypíše `fwup -D`.
-5. Zadejte heslo pro `sudo`. Zápis trvá asi minutu a skončí výpisem `Success!`.
-6. Kartu vytáhněte až po skončení příkazu (data jsou zapsaná). Volitelná kontrola
+6. Zadejte heslo pro `sudo`. Zápis trvá asi minutu a skončí výpisem `Success!`.
+7. Kartu vytáhněte až po skončení příkazu (data jsou zapsaná). Volitelná kontrola
    před vytažením: `lsblk` ukáže na kartě několik oddílů.
-7. **Záložní karta:** stejný postup s druhou kartou. Kartu popište verzí firmwaru
+8. **Záložní karta:** stejný postup s druhou kartou. Kartu popište verzí firmwaru
    (např. „časomíra 0.1.0“).
+
+**Fedora:** `mix burn` volá program `script` z balíčku `util-linux-script`
+(`sudo dnf install util-linux-script`) a potřebuje terminál kvůli heslu pro `sudo`.
+Bez balíčku skončí chybou `script: command not found`. Místo `mix burn` lze
+v terminálu zavolat přímo `fwup` (zařízení karty zjistí `lsblk` nebo `fwup -D`):
+
+```sh
+sudo fwup -a -d /dev/mmcblk0 -t complete \
+  -i ~/archery/archery_clock/gen3/arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw
+```
+
+Vestavěná čtečka notebooku má kartu jako `/dev/mmcblk0`, USB čtečka jako
+`/dev/sdX`. **Zkontrolujte velikost**, ať se nepřepíše jiný disk.
 
 **Pozor: `mix burn` (úloha `complete`) smaže i oddíl `/data`**, tedy vlastní předvolby
 a nastavení. U karty, která už v časomíře byla a data chcete zachovat, použijte
@@ -249,6 +266,25 @@ otevře se dialog „Závod byl přerušen“. **Aktualizujte proto mezi závody
 3. Firmware se přenese přes SSH (ověří se váš klíč) a zapíše do neaktivního oddílu.
    Pi se restartuje do nové verze.
 
+**Fedora:** `mix upload` stejně jako `mix burn` potřebuje program `script`
+(balíček `util-linux-script`). Bez něj skončí *Required program not found: script*.
+Náhrada bez balíčku – totéž, co dělá `upload.sh`:
+
+```sh
+cat _build/rpi3_prod/nerves/images/arclock_firmware.fw | ssh -s 192.168.4.1 fwup
+```
+
+Výpis skončí `Success!` a Pi se restartuje. Po restartu ověřte v konzoli verzi
+a potvrzení: `Nerves.Runtime.KV.get_active("nerves_fw_version")`,
+`Nerves.Runtime.firmware_valid?()`. Když nová verze nenaběhne celá (např. chyba
+v konfiguraci webového serveru), zůstane nepotvrzená a další nahrání se odmítne
+hlášením *It doesn't look like either the A or B partitions are active*. Pak
+`Nerves.Runtime.revert(reboot: true)` vrátí předchozí verzi a opravenou lze nahrát znovu.
+
+**Notebook u časomíry s internetem:** připojte ho k domácí síti kabelem (nebo
+USB tetheringem z telefonu) a Wi-Fi k ArcheryClock. Kabel má ve Fedoře přednost,
+internet tedy jde dál po kabelu.
+
 Novou aktualizaci lze nahrát, až je běžící verze **potvrzená**. To proběhne
 automaticky po úspěšném startu aplikace (kap. 6).
 
@@ -286,6 +322,13 @@ MIX_TARGET=rpi3 MIX_ENV=prod mix burn --task upgrade     # zachová /data
 ```sh
 ssh 192.168.4.1            # přihlásí se klíčem z ~/.ssh, otevře konzoli Elixiru (IEx)
 ```
+
+Heslo se nezadává – jen klíč, se kterým byl firmware sestaven. Po výměně karty
+(nebo když na 192.168.4.1 dřív odpovídala časomíra v2) hlásí SSH
+*REMOTE HOST IDENTIFICATION HAS CHANGED*: Pi má nový klíč hostitele. Starý
+záznam smaže `ssh-keygen -R 192.168.4.1`, při dalším připojení potvrďte `yes`.
+
+Jednorázový příkaz bez interaktivní konzole: `ssh 192.168.4.1 'RingLogger.grep(~r/error/)'`.
 
 | Příkaz | Co dělá |
 |---|---|
@@ -350,4 +393,42 @@ větší úpravě předvoleb.
 | Telefon nevidí síť ArcheryClock | Pi ještě startuje (15 s). S adaptérem: vytáhnout ho z USB – do pár sekund začne vysílat vestavěná Wi-Fi; pak zkontrolovat adaptér a anténu |
 | Slabý signál, i když je adaptér připojený | poškozená anténa nebo kabel: Nastavení → Wi-Fi časomíry → **Jen vestavěná**, nebo adaptér vytáhnout. V konzoli: `Arclock.Net.Wifi.status()` |
 | Stránka se neotevře | adresa `http://` (ne `https://`); zkusit `http://192.168.4.1` |
+| Zrcadlo displeje v prohlížeči zamrzá na sekundy, časomíra sama běží správně | viz *Zamrzání rozhraní přes Wi-Fi* níže. Kontrola v konzoli: `RingLogger.grep(~r/Transport/)` musí ukazovat `:websocket`, ne `:longpoll`; `RingLogger.grep(~r/sporn/u)` hlášku „úsporný režim na wlan0 vypnut“ |
+
+### Zamrzání rozhraní přes Wi-Fi (vyřešeno ve verzi 0.1.4)
+
+Při oživení (12. 12. 2026, Pi 3 B+, Wi-Fi BCM4345/6) rozhraní reagovalo velmi
+pomalu a zrcadlo displeje stálo i desítky sekund, ačkoli Pi bylo nevytížené
+(load 0,1). Měřeno klientem, který se k LiveView připojí jako prohlížeč
+a zapisuje čas každé zprávy (časomíra posílá během sady 2 zprávy za sekundu):
+
+| Stav | Zaseknutí > 1,5 s | Nejdelší |
+|---|---|---|
+| původní stav | 5 za minutu | 25 s |
+| klient posílá ping každých 0,2 s | 1 za 100 s | 3 s |
+| Pi: úsporný režim Wi-Fi vypnutý | 10 za 200 s | 20 s |
+| + `tcp_thin_linear_timeouts` | 16 za 200 s | 6 s |
+| **0.1.4: vše + prohlížeč posílá ping každých 250 ms** | **0** | **1,2 s** |
+
+Příčiny a opatření:
+
+1. **Long-polling místo WebSocketu.** Když se WebSocket nespojil do 2,5 s,
+   prohlížeč přešel na long-polling a pamatoval si to (`sessionStorage`).
+   Záloha je vypnutá (`arclock_ui/assets/js/app.js`) – v síti časomíry
+   WebSocket vždy funguje.
+2. **Ztráty rámců pro klienta v úsporném režimu.** Notebook i telefon mezi
+   přenosy „spí“; vestavěná Wi-Fi Pi jim mezitím rámce ztrácí (čítače TCP v Pi:
+   stovky vypršení). TCP pak opakuje s exponenciálně rostoucí pauzou a data
+   dorazí najednou, až klient sám něco odešle. Opatření:
+   * prohlížeč posílá každých 250 ms malou zprávu (`socket.ping`), klient tak
+     nespí – hlavní účinek. Heartbeat Phoenixu se zkrátit nedá: jeho interval
+     je zároveň timeout a krátké zdržení by shodilo spojení;
+   * Pi má vypnutý úsporný režim Wi-Fi (`ArclockFirmware.WifiPowerSave`,
+     program `priv/wifi_ps`, protože systém Nerves nemá `iw`);
+   * `tcp_thin_linear_timeouts=1` – ztracený paket se opakuje v pravidelných
+     intervalech. (Strop `tcp_rto_max_ms` by vyžadoval volbu naslouchajícího
+     socketu, kterou Thousand Island nepodporuje; bez něj to stačí.)
+
+USB adaptér s anténou (`technicky_navrh.md`, kap. 8.2) může mít jiný čip; po jeho
+zprovoznění měření zopakovat (skript `docs/tools/lvprobe.py`).
 | Displej po startu ukazuje `---` | rozběhnutý závod před vypnutím – dialog „Závod byl přerušen“ v prohlížeči |

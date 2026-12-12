@@ -2,7 +2,7 @@ defmodule ArclockFirmware.MixProject do
   use Mix.Project
 
   @app :arclock_firmware
-  @version "0.1.0"
+  @version "0.1.4"
   @all_targets [:rpi3]
 
   def project do
@@ -11,6 +11,9 @@ defmodule ArclockFirmware.MixProject do
       version: @version,
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.target()),
+      # Program priv/wifi_ps v C (jen pro Pi), viz Makefile.
+      compilers: [:elixir_make | Mix.compilers()],
+      make_clean: ["clean"],
       archives: [nerves_bootstrap: "~> 1.17"],
       listeners: listeners(Mix.target(), Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -40,6 +43,7 @@ defmodule ArclockFirmware.MixProject do
     [
       # Dependencies for all targets
       {:nerves, "~> 1.13", runtime: false},
+      {:elixir_make, "~> 0.10", runtime: false},
 
       # Časomíra: webové rozhraní (a přes něj arclock_core)
       {:arclock_ui, path: "../arclock_ui", env: Mix.env()},
