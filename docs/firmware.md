@@ -97,7 +97,7 @@ Volitelné proměnné prostředí při sestavení:
   ho zvyšte (např. `0.1.0` → `0.2.0`). Verzi časomíra ukazuje v Nastavení → Systém
   a v SSH konzoli.
 * Vydanou verzi označte v gitu: `git tag v0.2.0`.
-* Soubor `.fw` uložte mimo git, např. do `~/archery/arclock-archiv/firmware/arclock-0.2.0.fw`.
+* Soubor `.fw` uložte mimo git, např. do `~/github/arclock/firmware/arclock-0.2.0.fw`.
   Z archivu lze kdykoli zapsat kteroukoli starší verzi.
 
 ## 4. První instalace a oživení
@@ -139,7 +139,7 @@ Zápis přepíše celou kartu.
 **Co potřebujete:** soubor firmwaru a program `fwup` (kap. 2).
 
 * **Firmware z archivu** (doporučeno, hlavně pro záložní kartu):
-  `~/archery/arclock-archiv/firmware/arclock-<verze>.fw` – soubor, který právě
+  `~/github/arclock/firmware/arclock-<verze>.fw` – soubor, který právě
   běží v časomíře (verze v Nastavení → Systém).
 * **Nově sestavený firmware** (kap. 3):
   `~/github/arclock/arclock_firmware/_build/rpi3_prod/nerves/images/arclock_firmware.fw`.
@@ -167,7 +167,7 @@ Zápis přepíše celou kartu.
 
    ```sh
    sudo fwup -a -t complete -d /dev/mmcblk0 \
-     -i ~/archery/arclock-archiv/firmware/arclock-0.1.6.fw
+     -i ~/github/arclock/firmware/arclock-0.1.6.fw
    ```
 
    *Právě sestavený firmware* (kap. 3) – totéž přes Mix:
@@ -333,7 +333,7 @@ Bez `util-linux-script` (Fedora, kap. 4.2) totéž přímo přes `fwup`, zaříz
 karty zjistí `lsblk`:
 
 ```sh
-sudo fwup -a -t upgrade -d /dev/mmcblk0 -i ~/archery/arclock-archiv/firmware/arclock-<verze>.fw
+sudo fwup -a -t upgrade -d /dev/mmcblk0 -i ~/github/arclock/firmware/arclock-<verze>.fw
 ```
 
 ## 6. Návrat k předchozí verzi

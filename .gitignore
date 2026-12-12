@@ -7,3 +7,6 @@ erl_crash.dump
 *.fw
 .elixir_ls/
 .lexical/
+
+# Archiv sestaveného firmwaru (arclock-<verze>.fw) – výstupy sestavení, ne zdrojáky.
+/firmware/
