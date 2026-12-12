@@ -1780,8 +1780,8 @@ fwup --version
 3. **Zdrojové kódy časomíry** – repozitář `gen3` (git), např.:
 
    ```sh
-   mkdir -p ~/archery/archery_clock
-   cd ~/archery/archery_clock
+   mkdir -p ~/github/archery_clock
+   cd ~/github/archery_clock
    git clone https://github.com/zmej/arclock.git gen3
    ```
 
@@ -1790,7 +1790,7 @@ fwup --version
 4. **Verze z `.tool-versions`** – v adresáři projektu:
 
    ```sh
-   cd ~/archery/archery_clock/gen3
+   cd ~/github/archery_clock/gen3
    export KERL_CONFIGURE_OPTIONS="--without-javac --without-wx --without-odbc"
    asdf install
    ```
@@ -1843,7 +1843,7 @@ na počítači, kde se sestavuje, pod jedním z názvů výše, nebo
 **Testy** (všechny tři části, simulovaný hardware):
 
 ```sh
-cd ~/archery/archery_clock/gen3
+cd ~/github/archery_clock/gen3
 ./test_all.sh
 ```
 
@@ -1864,7 +1864,7 @@ Otevřete http://localhost:4000. Zrcadlo displeje a bzučák se simulují
 `~/.nerves`):
 
 ```sh
-cd ~/archery/archery_clock/gen3/arclock_ui
+cd ~/github/archery_clock/gen3/arclock_ui
 MIX_ENV=prod mix assets.deploy
 cd ../arclock_firmware
 export MIX_TARGET=rpi3 MIX_ENV=prod
